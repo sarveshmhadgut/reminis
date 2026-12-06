@@ -25,12 +25,19 @@ _EPHEMERAL_SECRET: bytes = secrets.token_bytes(32)
 _WARNED_EPHEMERAL: bool = False
 
 
+def _is_production() -> bool:
+    """Returns True when APP_ENV is configured for production."""
+    return os.getenv("APP_ENV", "").strip().lower() == "production"
+
+
 def _get_auth_secret() -> bytes:
     """Returns the HMAC signing secret from REMINIS_AUTH_SECRET or a process-local fallback."""
     global _WARNED_EPHEMERAL
     env_secret: str = os.getenv("REMINIS_AUTH_SECRET", "").strip()
     if env_secret:
         return env_secret.encode("utf-8")
+    if _is_production():
+        raise RuntimeError("REMINIS_AUTH_SECRET must be set when APP_ENV=production.")
     if not _WARNED_EPHEMERAL:
         logging.info("REMINIS_AUTH_SECRET is not set; using ephemeral process-local signing key.")
         _WARNED_EPHEMERAL = True
@@ -109,21 +116,26 @@ def verify_session_token(token: str) -> str:
 
 def set_session_cookie(response: Response, token: str) -> None:
     """Attaches an HttpOnly signed session cookie to the response."""
-    is_prod: bool = os.getenv("APP_ENV", "").strip().lower() == "production"
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
         max_age=SESSION_TTL_SECONDS,
         httponly=True,
         samesite="lax",
-        secure=is_prod,
+        secure=_is_production(),
         path="/",
     )
 
 
 def clear_session_cookie(response: Response) -> None:
     """Clears the session cookie from the response."""
-    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    response.delete_cookie(
+        key=SESSION_COOKIE_NAME,
+        httponly=True,
+        samesite="lax",
+        secure=_is_production(),
+        path="/",
+    )
 
 
 def get_current_user_id(request: Request) -> str:

@@ -75,8 +75,13 @@
   const appShell = document.querySelector(".app-shell");
   const mobileMediaQuery = window.matchMedia("(max-width: 768px)");
 
+  let wakeHalftoneCanvas = () => {};
+
   function setStreamingVisualState(isStreaming) {
     document.body.classList.toggle("is-streaming", isStreaming);
+    if (isStreaming) {
+      wakeHalftoneCanvas();
+    }
   }
 
   function syncSidebarExpanded(isExpanded) {
@@ -1332,6 +1337,7 @@
     const uPresence = gl.getUniformLocation(prog, "u_presence");
 
     let presence = 0;
+    let rafId = 0;
 
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1343,7 +1349,16 @@
     window.addEventListener("resize", resize);
     resize();
 
+    function scheduleFrame() {
+      if (!rafId && !document.hidden && (state.isStreaming || presence > 0.002)) {
+        rafId = requestAnimationFrame(frame);
+      }
+    }
+
     function frame(now) {
+      rafId = 0;
+      if (document.hidden) return;
+
       const target = state.isStreaming ? 1.0 : 0.0;
       presence += (target - presence) * 0.08;
 
@@ -1357,12 +1372,28 @@
         gl.uniform1f(uCell, 2.5 * dpr);
         gl.uniform1f(uPresence, presence);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      } else {
+        presence = 0;
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
       }
 
-      requestAnimationFrame(frame);
+      scheduleFrame();
     }
 
-    requestAnimationFrame(frame);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        scheduleFrame();
+      }
+    });
+
+    wakeHalftoneCanvas = scheduleFrame;
+    scheduleFrame();
   }
 
   async function init() {

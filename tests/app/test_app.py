@@ -33,10 +33,14 @@ def _parse_sse_events(body: str) -> list[dict[str, Any]]:
 
 
 def test_read_index() -> None:
-    """GET / returns 200 HTML."""
+    """GET / returns 200 HTML with baseline security headers and CSP."""
     response = client.get("/")
     assert response.status_code == 200
     assert "text/html" in response.headers.get("content-type", "")
+    assert "default-src 'self'" in response.headers.get("content-security-policy", "")
+    assert response.headers.get("x-content-type-options") == "nosniff"
+    assert response.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+    assert response.headers.get("x-frame-options") == "DENY"
 
 
 def test_health_check() -> None:

@@ -102,4 +102,16 @@ def test_set_and_clear_session_cookie(monkeypatch: pytest.MonkeyPatch) -> None:
 
     clear_response = Response()
     clear_session_cookie(clear_response)
-    assert SESSION_COOKIE_NAME in clear_response.headers.get("set-cookie", "").lower()
+    clear_cookie_header: str = clear_response.headers.get("set-cookie", "").lower()
+    assert SESSION_COOKIE_NAME in clear_cookie_header
+    assert "httponly" in clear_cookie_header
+    assert "samesite=lax" in clear_cookie_header
+    assert "secure" in clear_cookie_header
+
+
+def test_production_requires_reminis_auth_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    """create_session_token fails closed in production when REMINIS_AUTH_SECRET is unset."""
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("REMINIS_AUTH_SECRET", raising=False)
+    with pytest.raises(RuntimeError, match="REMINIS_AUTH_SECRET"):
+        create_session_token("user_prod")

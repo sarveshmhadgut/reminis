@@ -440,6 +440,9 @@ EXCHANGE_RATE_KEY="your_exchangerate_api_key_here"
 
 # Optional: LangSmith Tracing & Telemetry
 LANGCHAIN_API_KEY="your_langsmith_api_key_here"
+
+# Optional (Required in Production): HMAC-SHA256 Signing Secret for Session Cookies
+REMINIS_AUTH_SECRET="your_session_signing_secret_here"
 ```
 
 Reminis uses **PostgreSQL** via `DB_URI` for persistent session checkpointing (`PostgresSaver`) and semantic fact storage (`PostgresStore`). Point it to your running Postgres database instance. Local SQLite databases (`data/db/`) handle conversation metadata and thread title mappings automatically.

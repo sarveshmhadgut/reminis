@@ -50,7 +50,7 @@ To mitigate prompt injection (OWASP LLM01), sensitive information disclosure (OW
 ## Planning & Execution Protocol
 
 - **Always Provide an Implementation Plan**: For every coding task, implementation, refactoring, or modification, agents must ALWAYS provide an upfront implementation plan with an interactive step selection checklist before execution begins.
-- **Interactive Step Selection Checkboxes (Mandatory Tool Call)**: Whenever presenting an implementation plan, you MUST invoke the `ask_question` tool with `is_multi_select: true` in the **same turn**, listing each planned action as an individual selectable option. Never ask the user to pick steps in plain text alone or end the turn without calling `ask_question`.
+- **Interactive Step Selection Checkboxes (Mandatory Tool Call)**: Whenever presenting an implementation plan, emit the `ask_question` (`is_multi_select: true`) tool call **in the same turn with zero trailing prompt text** (never write *"Select the steps..."* and stop). **Pre-Response Gate**: A turn containing an Implementation Plan or numbered action steps without an `ask_question` tool call is a protocol violation.
 - **Proactive Selectable Plan After Audits**: When an audit, review, or analysis surfaces actionable findings, NEVER ask whether the user wants a plan (e.g., *"let me know and I'll present a selectable plan"*). Immediately present the selectable remediation plan via `ask_question` (`is_multi_select: true`) in the same turn.
 - **Strict Prohibition on Unsolicited/Immediate Execution**: Immediate or unsolicited execution without presenting an upfront implementation plan and obtaining the user's selected step approval is strictly prohibited. Execution is paused until the user submits their desired steps. Only proceed with the steps confirmed and selected by the user.
 - **Progress Tracking & Verification**: Report progress as steps are executed, and conclude with test suite and lint verification.
@@ -219,57 +219,23 @@ Before submitting changes or marking tasks complete:
 
 ## Skills & Specialized Agent Procedures
 
-The agent environment provides specialized, modular knowledge skills under progressive disclosure. Skills cheatsheets and runbooks reside across three architectural tiers:
+Skills reside across `~/skills/` (canonical), `~/.gemini/config/skills/` (global), and `.agents/skills/` (workspace). Consult the corresponding `SKILL.md` when executing these workflows:
 
-- **Centralized Canonical Repository (Source of Truth)**: `~/skills/`
-- **Global Machine-Local Discovery**: `~/.gemini/config/skills/` (symlinked from the centralized repository via `sync_skills.sh`)
-- **Workspace Project-Specific Skills**: `.agents/skills/` (or `.agent/skills/`)
-
-When executing relevant workflows in this repository, agents MUST consult and follow the corresponding skill's `SKILL.md` instructions:
-
-1. **Coding Standards (`coding-standards`)**:
-   - Location: `~/skills/coding-standards/SKILL.md`
-   - Trigger: Writing, refactoring, linting, testing, or reviewing code.
-   - Enforce Python 3.14+ syntax, strict typing, defensive dictionary access (`.get()`), package-root imports (`from src.*`), and clean `__all__` exports.
-2. **Prompt Sandboxing & Security (`prompt-sandboxing-security`)**:
-   - Location: `~/skills/prompt-sandboxing-security/SKILL.md`
-   - Trigger: Creating or updating prompts, system instructions, agent nodes, or tool hooks.
-   - Enforce OWASP LLM Top 10 defenses, strict XML context delimiters, instruction-data separation directives, Pydantic schema validation, and slug sanitization.
-3. **Ruff Conventions & Standards (`ruff-conventions`)**:
-   - Location: `~/skills/ruff-conventions/SKILL.md`
-   - Trigger: Configuring, executing, or enforcing Ruff linting and formatting.
-   - Enforce mandatory rule sets (`E`, `W`, `F`, `I`, `UP`), zero tolerance on dead code (`F401`, `F841`), and 5-tier isort import hierarchy.
-4. **README Standards & Architectural Documentation (`readme-standards`)**:
-   - Location: `~/skills/readme-standards/SKILL.md`
-   - Trigger: Creating, updating, or reviewing technical `README.md` files.
-   - Enforce Reminis architectural tone, dual Mermaid diagram systems, hex palettes, and markdownlint compliance.
-5. **Release Engineering & CI/CD (`release-engineering-ci`)**:
-   - Location: `~/skills/release-engineering-ci/SKILL.md`
-   - Trigger: Designing or modifying GitHub Actions workflows, test matrices, or release pipelines.
-   - Enforce `setup-uv` caching, granular quality gates, mock credentials isolation, and CodeQL SAST scanning.
-6. **Python Dependency Management (`managing-python-dependencies`)**:
-   - Location: `~/skills/managing-python-dependencies/SKILL.md`
-   - Trigger: Adding/modifying dependencies, generating imports, running virtualenv scripts.
-   - Enforce project-specific tooling (`uv sync`, `uv.lock`) and strictly prohibit bare `pip install`. Never probe environments proactively with sequential 1-line shell checks.
-7. **Accidental Data Loss Prevention (`accidental-data-loss-prevention`)**:
-   - Location: `~/skills/accidental-data-loss-prevention/SKILL.md`
-   - Trigger: Destructive filesystem, database, vector store, or git cleanup operations.
-   - STOP AND VERIFY: Obtain explicit user consent before deleting vector stores, artifacts, or project assets.
-8. **Container Hardening (`container-hardening`)**:
-   - Location: `~/skills/container-hardening/SKILL.md`
-   - Trigger: Creating or modifying Dockerfiles, container configurations, or deployment images.
-   - Enforce multi-stage builds, non-root user execution, uv dependency caching, minimal base images, and healthchecks.
-9. **Antigravity Customization Architecture (`agy-customizations`)**:
-   - Location: `~/skills/agy-customizations/SKILL.md`
-   - Trigger: Modifying rules (`AGENTS.md`), adding workspace skills (`.agents/skills/`), hooks, or MCP configurations.
-   - Respect discovery hierarchy, 24 KB rule size caps, and progressive disclosure principles.
-10. **LangGraph Agentic Patterns (`langgraph-agentic-patterns`)**:
-    - Location: `~/skills/langgraph-agentic-patterns/SKILL.md`
-    - Trigger: Developing or refactoring LangGraph workflows, state reducers, HITL interrupt gates, memory persistence, or token summarization.
-    - Enforce pure node functions, explicit START/END topology, `interrupt()` approval gates, and `RemoveMessage` state compaction.
-11. **Frosty Dots UI (`frosty-dots-ui`)**:
-    - Location: `~/skills/frosty-dots-ui/SKILL.md`
-    - Trigger: Building or updating the FastAPI web UI ([app/static/](app/static/)), frosted glass surfaces, halftone shaders, or pill/badge controls.
-    - Enforce `in oklab` glass elevation tokens, 6-layer header blur, WebGL2 halftone flow, inverted `5px` hover/ripple halftones, and strict MWG + accessibility compliance.
-12. **Workspace Audit Skills (`.agents/skills/`)**:
-    - `py-audit`, `ui-audit`, `tests-audit`, `cicd-audit`, and `docs-audit` provide read-only, evidence-based audit workflows and deterministic sweep scripts for this repository.
+| Skill | Location | Trigger & Key Enforcement |
+| :--- | :--- | :--- |
+| `coding-standards` | `~/skills/coding-standards/SKILL.md` | Writing/reviewing Python: 3.14+ syntax, strict typing, `.get()`, `from src.*`, `__all__`. |
+| `prompt-sandboxing-security` | `~/skills/prompt-sandboxing-security/SKILL.md` | Prompts/nodes/tools: OWASP LLM Top 10, XML sandboxing, Pydantic, slug sanitization. |
+| `ruff-conventions` | `~/skills/ruff-conventions/SKILL.md` | Linting/formatting: `E,W,F,I,UP`, zero dead code (`F401`/`F841`), 5-tier isort. |
+| `readme-standards` | `~/skills/readme-standards/SKILL.md` | `README.md` edits: Reminis tone, dual Mermaid diagrams, palettes, markdownlint. |
+| `release-engineering-ci` | `~/skills/release-engineering-ci/SKILL.md` | CI/CD workflows: `setup-uv` caching, quality gates, mock creds, CodeQL SAST. |
+| `managing-python-dependencies` | `~/skills/managing-python-dependencies/SKILL.md` | Dependencies/scripts: `uv sync`/`uv.lock` only; no bare `pip install` or shell probes. |
+| `accidental-data-loss-prevention` | `~/skills/accidental-data-loss-prevention/SKILL.md` | Destructive FS/DB/vector/Git ops: STOP AND VERIFY with explicit user consent. |
+| `container-hardening` | `~/skills/container-hardening/SKILL.md` | Dockerfiles: multi-stage builds, non-root user, `uv` caching, healthchecks. |
+| `docker-image-creation` | `~/skills/docker-image-creation/SKILL.md` | Docker builds: BuildKit/buildx, OCI metadata, SBOM/provenance, CVE & smoke tests. |
+| `agy-customizations` | `~/skills/agy-customizations/SKILL.md` | Rules/skills/MCP: discovery hierarchy, 24 KB rule cap, progressive disclosure. |
+| `langgraph-agentic-patterns` | `~/skills/langgraph-agentic-patterns/SKILL.md` | LangGraph workflows: pure nodes, `interrupt()` HITL gates, `RemoveMessage` compaction. |
+| `frosty-dots-ui` | `~/skills/frosty-dots-ui/SKILL.md` | [app/static/](app/static/): `in oklab` glass tokens, 6-layer blur, WebGL2 halftones, MWG + a11y. |
+| `modern-web-guidance` | `~/.gemini/config/plugins/modern-web-guidance-plugin/skills/modern-web-guidance/SKILL.md` | MANDATORY first step for HTML/CSS/client JS in [app/static/](app/static/): DOM XSS/CSP, CWV, a11y. |
+| `fastapi-session-auth` | `~/skills/fastapi-session-auth/SKILL.md` | Auth/tenant isolation in [app/auth.py](app/auth.py): HMAC-SHA256 cookies, Bearer, 401/403/422 tests. |
+| `security-privacy-audit` | `~/skills/security-privacy-audit/SKILL.md` | Pre-release/API/PII audits: OWASP Top 10, ASVS, LLM Top 10, secret hygiene. |
+| Workspace audits | `.agents/skills/` | `py-audit`, `ui-audit`, `tests-audit`, `cicd-audit`, `docs-audit` (read-only). |
