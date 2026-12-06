@@ -19,7 +19,7 @@ def file_search(filename: str) -> dict[str, Any]:
         filename (str): Name of the file in the local workspace directory to locate.
 
     Returns:
-        Dict[str, Any]:
+        dict[str, Any]:
             - A dictionary containing the file contents if found, otherwise an error message.
 
     Raises:
@@ -28,12 +28,22 @@ def file_search(filename: str) -> dict[str, Any]:
     try:
         logging.info(f"Executing file_search tool for {filename}...")
 
-        current: Path = Path.cwd()
+        current: Path = Path.cwd().resolve()
+        excluded_dirs: set[str] = {"__pycache__", "node_modules", "data"}
         contents: list[str] = []
 
         for filepath in current.rglob(filename):
-            if filepath.is_file():
-                contents.append(f"{filepath.name}\n{filepath.read_text(encoding='utf-8')}\n")
+            resolved: Path = filepath.resolve()
+            if not resolved.is_file() or not resolved.is_relative_to(current):
+                continue
+            rel_parts: tuple[str, ...] = resolved.relative_to(current).parts
+            if any(part.startswith(".") or part in excluded_dirs for part in rel_parts):
+                continue
+            try:
+                text: str = resolved.read_text(encoding="utf-8")
+            except UnicodeDecodeError, OSError:
+                continue
+            contents.append(f"{filepath.name}\n{text}\n")
 
         logging.info(f"Finished executing file_search tool for {filename}.")
         return {
@@ -43,8 +53,8 @@ def file_search(filename: str) -> dict[str, Any]:
         }
 
     except Exception as e:
-        logging.error(f"Failed to execute file_search tool: {e}")
+        logging.info(f"Failed to execute file_search tool: {e}")
         raise MyException(e, sys) from e
 
 
-__all__ = ["file_search"]
+__all__: list[str] = ["file_search"]

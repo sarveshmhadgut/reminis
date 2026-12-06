@@ -1,18 +1,11 @@
 import sys
 
-import yaml
 from langgraph.store.base import BaseStore, SearchItem
 from pydantic import BaseModel, Field
 
 from src.exception import MyException
-from src.infra.config import ROOT_DIR
+from src.infra.config import PARAMS_CONFIGS
 from src.logger import logging
-
-try:
-    PARAMS_CONFIGS = yaml.safe_load((ROOT_DIR / "configs/params.yaml").read_text(encoding="utf-8"))
-    PROMPTS_CONFIGS = yaml.safe_load((ROOT_DIR / "configs/prompts.yaml").read_text(encoding="utf-8"))
-except Exception as e:
-    raise MyException(e, sys) from e
 
 
 class MemorySchema(BaseModel):
@@ -34,7 +27,7 @@ def get_namespace(user_id: str) -> tuple[str, str]:
         user_id (str): The unique identifier for the user.
 
     Returns:
-        Tuple[str, str]:
+        tuple[str, str]:
             - The tuple containing the user namespace string.
 
     Raises:
@@ -61,7 +54,7 @@ def get_memories(
     behaviour, useful as a fallback).
 
     Args:
-        namespace (Tuple[str, str]): The namespace tuple to fetch memories for.
+        namespace (tuple[str, str]): The namespace tuple to fetch memories for.
         store (BaseStore): The initialized BaseStore instance.
         query (str | None): Optional natural-language query used for semantic
             search. Defaults to None (full scan).
@@ -97,8 +90,8 @@ def get_memories(
         return memories
 
     except Exception as e:
-        logging.error(f"Failed to fetch memories for namespace: {namespace}: {e}")
+        logging.info(f"Failed to fetch memories for namespace: {namespace}: {e}")
         raise MyException(e, sys) from e
 
 
-__all__ = ["DecisionSchema", "MemorySchema", "get_memories", "get_namespace"]
+__all__: list[str] = ["DecisionSchema", "MemorySchema", "get_memories", "get_namespace"]

@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>Reminis</title>
+  <link rel="icon" type="image/png" href="/static/app-icon.png">
+  <link rel="apple-touch-icon" href="/static/app-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <canvas id="bg-halftone-canvas" class="canvas-halftone" aria-hidden="true"></canvas>
+  <a href="#chat-input" class="skip-link visually-hidden">Skip to message input</a>
+
+  <div class="app-shell">
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <aside id="sidebar" class="sidebar panel" aria-label="Conversations and documents">
+      <div class="panel-inner sidebar-inner">
+        <div class="panel-halftone" aria-hidden="true"></div>
+
+        <div class="sidebar-top">
+          <button type="button" id="new-chat-btn" class="btn-primary new-chat-btn">
+            <span class="btn-halftone" aria-hidden="true"></span>
+            <span class="btn-ripple" aria-hidden="true"></span>
+            <span class="btn-label">
+              <svg class="glyph-icon" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 3.5v9"></path>
+                <path d="M3.5 8h9"></path>
+              </svg>
+              <span>New Conversation</span>
+            </span>
+          </button>
+        </div>
+
+        <nav class="sidebar-section conversations-section" aria-label="Conversations">
+          <h2 class="sidebar-heading">Conversations</h2>
+          <p id="conversations-empty" class="sidebar-empty">No conversations yet.</p>
+          <ul id="conversations-list" class="conversations-list"></ul>
+        </nav>
+
+        <section class="sidebar-section documents-section" aria-label="Attached files">
+          <h2 class="sidebar-heading">Attached Files</h2>
+          <p id="documents-empty" class="sidebar-empty">No files attached.</p>
+          <div id="active-document" class="active-document" aria-live="polite" hidden></div>
+        </section>
+      </div>
+    </aside>
+
+    <div class="chat-shell">
+      <header class="chat-header">
+        <div class="header-blur" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+
+        <div class="header-content">
+          <div class="header-left">
+            <button
+              type="button"
+              id="sidebar-toggle"
+              class="sidebar-toggle"
+              aria-label="Collapse sidebar"
+              aria-controls="sidebar"
+              aria-expanded="true"
+              title="Collapse sidebar"
+            >
+              <svg class="glyph-icon" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="2.5" width="12" height="11" rx="2"></rect>
+                <path d="M6 2.5v11"></path>
+                <path class="sidebar-toggle-chevron" d="M10.5 6.5L9 8l1.5 1.5"></path>
+              </svg>
+            </button>
+            <div class="chat-header-title">
+              <h1 id="chat-title"></h1>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" class="chat-main">
+        <div id="messages-list" class="messages-list" role="log" aria-label="Chat messages" aria-live="off">
+          <div id="empty-state" class="empty-state panel">
+            <div class="panel-inner empty-state-inner">
+              <div class="panel-halftone" aria-hidden="true"></div>
+              <img class="empty-state-icon" src="/static/app-icon.png" alt="" width="680" height="680" decoding="async">
+              <p class="empty-state-title">How can I help you today?</p>
+              <p class="empty-state-subtitle">Ask a question, search the web, calculate math, or attach a document.</p>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer class="chat-composer-wrap">
+        <form id="chat-form" class="chat-composer">
+          <input
+            type="file"
+            id="file-input"
+            class="visually-hidden"
+            accept=".pdf,.txt,.md,.csv,.json"
+            multiple
+            aria-label="Upload documents"
+          >
+          <button
+            type="button"
+            id="attach-btn"
+            class="btn-secondary attach-btn"
+            aria-label="Attach document"
+            title="Attach document"
+          >
+            <span class="btn-halftone" aria-hidden="true"></span>
+            <span class="btn-ripple" aria-hidden="true"></span>
+            <span class="btn-label">
+              <svg class="glyph-icon" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12.5 7.5l-4.95 4.95a3.2 3.2 0 0 1-4.53-4.53l5.3-5.3a2.1 2.1 0 0 1 2.97 2.97l-5.3 5.3a1.05 1.05 0 0 1-1.48-1.48L9.2 4.7"></path>
+              </svg>
+            </span>
+          </button>
+
+          <label for="chat-input" class="visually-hidden">Message Reminis</label>
+          <div class="chat-composer-col">
+            <div class="chat-input-header">
+              <section id="approval-banner" class="approval-banner panel" role="alert" aria-labelledby="approval-heading" hidden>
+                <div class="panel-inner approval-inner">
+                  <div class="panel-halftone" aria-hidden="true"></div>
+                  <div class="approval-info">
+                    <h2 id="approval-heading" class="approval-heading">Tool Approval Required</h2>
+                    <p id="approval-tools-text" class="approval-tools-text"></p>
+                  </div>
+                  <div class="approval-actions">
+                    <button type="button" id="approve-btn" class="btn-primary approve-btn">
+                      <span class="btn-halftone" aria-hidden="true"></span>
+                      <span class="btn-ripple" aria-hidden="true"></span>
+                      <span class="btn-label">Approve</span>
+                    </button>
+                    <button type="button" id="reject-btn" class="btn-secondary btn-danger">
+                      <span class="btn-halftone" aria-hidden="true"></span>
+                      <span class="btn-ripple" aria-hidden="true"></span>
+                      <span class="btn-label">Reject</span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <div class="chat-input-header-row">
+                <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden>
+                  <span class="panel-halftone" aria-hidden="true"></span>
+                  <progress id="status-progress" class="status-progress" aria-label="Status progress" hidden></progress>
+                  <div class="status-header">
+                    <div class="status-active-node">
+                      <span id="status-spinner" class="tool-spinner" aria-hidden="true" hidden></span>
+                      <span id="status-banner-text" class="status-banner-text"></span>
+                    </div>
+                    <div id="status-clock" class="status-clock" hidden>
+                      <span>ELAPSED:</span>
+                      <span id="status-timer" class="status-timer">0.0s</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="tool-status" class="tool-status" aria-live="polite" hidden>
+                  <span class="panel-halftone" aria-hidden="true"></span>
+                  <span class="tool-spinner" aria-hidden="true"></span>
+                  <span id="tool-status-text"></span>
+                </div>
+              </div>
+            </div>
+            <div class="chat-input-wrap" id="chat-input-wrap">
+              <span class="panel-halftone" aria-hidden="true"></span>
+              <textarea
+                id="chat-input"
+                class="chat-textarea"
+                rows="1"
+                placeholder="Ask Reminis..."
+                required
+              ></textarea>
+              <button
+                type="button"
+                id="model-toggle-btn"
+                class="model-toggle-pill"
+                data-mode="online"
+                data-gen-mode="online"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                commandfor="model-menu"
+                command="toggle-popover"
+                aria-label="Choose models: Gemini (Generation Gemini, Title Gemini, Summary Gemini, Memory Gemini)"
+                title="Choose models: Gemini (Generation Gemini, Title Gemini, Summary Gemini, Memory Gemini)"
+              >
+                <span class="btn-halftone" aria-hidden="true"></span>
+                <span class="btn-ripple" aria-hidden="true"></span>
+                <span class="btn-label">
+                  <svg class="glyph-icon model-toggle-glyph model-glyph-gemini" aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                    <defs>
+                      <clipPath id="gemini-glyph-clip">
+                        <path d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z"></path>
+                      </clipPath>
+                      <radialGradient id="gemini-red-top" cx="7.5" cy="1.25" r="7.2" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#ea4335"></stop>
+                        <stop offset="45%" stop-color="#ea4335" stop-opacity="0.82"></stop>
+                        <stop offset="100%" stop-color="#ea4335" stop-opacity="0"></stop>
+                      </radialGradient>
+                      <radialGradient id="gemini-yellow-left" cx="2.25" cy="7" r="6.4" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#fbbc04"></stop>
+                        <stop offset="45%" stop-color="#fbbc04" stop-opacity="0.85"></stop>
+                        <stop offset="100%" stop-color="#fbbc04" stop-opacity="0"></stop>
+                      </radialGradient>
+                      <radialGradient id="gemini-green-bottom" cx="7.5" cy="12.75" r="7.2" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#34a853"></stop>
+                        <stop offset="45%" stop-color="#34a853" stop-opacity="0.82"></stop>
+                        <stop offset="100%" stop-color="#34a853" stop-opacity="0"></stop>
+                      </radialGradient>
+                    </defs>
+                    <path class="gemini-glyph-base" d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z" fill="#3186ff"></path>
+                    <g class="gemini-glyph-mesh" clip-path="url(#gemini-glyph-clip)">
+                      <rect x="2" y="1" width="12" height="12" fill="url(#gemini-red-top)"></rect>
+                      <rect x="2" y="1" width="12" height="12" fill="url(#gemini-green-bottom)"></rect>
+                      <rect x="2" y="1" width="12" height="12" fill="url(#gemini-yellow-left)"></rect>
+                    </g>
+                  </svg>
+                  <svg class="glyph-icon model-toggle-glyph model-glyph-ollama" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5.25 2.5L4.5 5.5C3.5 6.2 3 7.4 3 8.8v3.7h10V8.8c0-1.4-.5-2.6-1.5-3.3l-.75-3-1.75 1.8H7L5.25 2.5z"></path>
+                    <circle cx="6.25" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                    <circle cx="9.75" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                    <path d="M7.1 10.6c.45.4 1.35.4 1.8 0"></path>
+                  </svg>
+                  <svg class="glyph-icon model-toggle-glyph model-glyph-mixed" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2.5 5h11"></path>
+                    <circle cx="5.5" cy="5" r="1.5" fill="currentColor" stroke="none"></circle>
+                    <path d="M2.5 11h11"></path>
+                    <circle cx="10.5" cy="11" r="1.5" fill="currentColor" stroke="none"></circle>
+                  </svg>
+                  <span id="model-toggle-name" class="model-toggle-name">Gemini</span>
+                  <svg class="glyph-icon model-toggle-icon" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4.5 9.75L8 6.25l3.5 3.5"></path>
+                  </svg>
+                </span>
+              </button>
+
+              <div id="model-menu" popover="auto" class="model-menu">
+                <div focusgroup="menu nomemory" aria-labelledby="model-toggle-btn" class="model-menu-list">
+                  <button
+                    type="button"
+                    id="model-node-generation"
+                    class="model-node-trigger"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    commandfor="model-submenu-generation"
+                    command="toggle-popover"
+                    title="Main chat model for reasoning, tool use, and responses."
+                  >
+                    <span class="btn-halftone" aria-hidden="true"></span>
+                    <span class="btn-ripple" aria-hidden="true"></span>
+                    <span class="model-node-label">Generation</span>
+                    <span class="hint" aria-hidden="true">›</span>
+                  </button>
+                  <div id="model-submenu-generation" popover="auto" class="model-submenu">
+                    <div focusgroup="menu nomemory" aria-labelledby="model-node-generation" class="model-menu-list">
+                      <button type="button" class="model-option model-mode-btn" role="menuitemradio" data-node="generation" data-mode="local" aria-checked="false">
+                        <span class="btn-halftone" aria-hidden="true"></span>
+                        <span class="btn-ripple" aria-hidden="true"></span>
+                        <svg class="glyph-icon model-toggle-glyph" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M5.25 2.5L4.5 5.5C3.5 6.2 3 7.4 3 8.8v3.7h10V8.8c0-1.4-.5-2.6-1.5-3.3l-.75-3-1.75 1.8H7L5.25 2.5z"></path>
+                          <circle cx="6.25" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                          <circle cx="9.75" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                          <path d="M7.1 10.6c.45.4 1.35.4 1.8 0"></path>
+                        </svg>
+                        <span class="model-option-label">Qwen 2.5 3B</span>
+                      </button>
+                      <button type="button" class="model-option model-mode-btn" role="menuitemradio" data-node="generation" data-mode="online" aria-checked="true">
+                        <span class="btn-halftone" aria-hidden="true"></span>
+                        <span class="btn-ripple" aria-hidden="true"></span>
+                        <svg class="glyph-icon model-toggle-glyph" aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                          <defs>
+                            <clipPath id="gemini-glyph-clip-gen">
+                              <path d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z"></path>
+                            </clipPath>
+                            <radialGradient id="gemini-red-top-gen" cx="7.5" cy="1.25" r="7.2" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#ea4335"></stop>
+                              <stop offset="45%" stop-color="#ea4335" stop-opacity="0.82"></stop>
+                              <stop offset="100%" stop-color="#ea4335" stop-opacity="0"></stop>
+                            </radialGradient>
+                            <radialGradient id="gemini-yellow-left-gen" cx="2.25" cy="7" r="6.4" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#fbbc04"></stop>
+                              <stop offset="45%" stop-color="#fbbc04" stop-opacity="0.85"></stop>
+                              <stop offset="100%" stop-color="#fbbc04" stop-opacity="0"></stop>
+                            </radialGradient>
+                            <radialGradient id="gemini-green-bottom-gen" cx="7.5" cy="12.75" r="7.2" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#34a853"></stop>
+                              <stop offset="45%" stop-color="#34a853" stop-opacity="0.82"></stop>
+                              <stop offset="100%" stop-color="#34a853" stop-opacity="0"></stop>
+                            </radialGradient>
+                          </defs>
+                          <path class="gemini-glyph-base" d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z" fill="#3186ff"></path>
+                          <g class="gemini-glyph-mesh" clip-path="url(#gemini-glyph-clip-gen)">
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-red-top-gen)"></rect>
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-green-bottom-gen)"></rect>
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-yellow-left-gen)"></rect>
+                          </g>
+                        </svg>
+                        <span class="model-option-label">Gemini 4 Hydrogen</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    id="model-node-title"
+                    class="model-node-trigger"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    commandfor="model-submenu-title"
+                    command="toggle-popover"
+                    title="Generates short conversation titles from your first message."
+                  >
+                    <span class="btn-halftone" aria-hidden="true"></span>
+                    <span class="btn-ripple" aria-hidden="true"></span>
+                    <span class="model-node-label">Title</span>
+                    <span class="hint" aria-hidden="true">›</span>
+                  </button>
+                  <div id="model-submenu-title" popover="auto" class="model-submenu">
+                    <div focusgroup="menu nomemory" aria-labelledby="model-node-title" class="model-menu-list">
+                      <button type="button" class="model-option model-mode-btn" role="menuitemradio" data-node="title" data-mode="local" aria-checked="false">
+                        <span class="btn-halftone" aria-hidden="true"></span>
+                        <span class="btn-ripple" aria-hidden="true"></span>
+                        <svg class="glyph-icon model-toggle-glyph" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M5.25 2.5L4.5 5.5C3.5 6.2 3 7.4 3 8.8v3.7h10V8.8c0-1.4-.5-2.6-1.5-3.3l-.75-3-1.75 1.8H7L5.25 2.5z"></path>
+                          <circle cx="6.25" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                          <circle cx="9.75" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                          <path d="M7.1 10.6c.45.4 1.35.4 1.8 0"></path>
+                        </svg>
+                        <span class="model-option-label">Qwen 2.5 3B</span>
+                      </button>
+                      <button type="button" class="model-option model-mode-btn" role="menuitemradio" data-node="title" data-mode="online" aria-checked="true">
+                        <span class="btn-halftone" aria-hidden="true"></span>
+                        <span class="btn-ripple" aria-hidden="true"></span>
+                        <svg class="glyph-icon model-toggle-glyph" aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                          <defs>
+                            <clipPath id="gemini-glyph-clip-title">
+                              <path d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z"></path>
+                            </clipPath>
+                            <radialGradient id="gemini-red-top-title" cx="7.5" cy="1.25" r="7.2" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#ea4335"></stop>
+                              <stop offset="45%" stop-color="#ea4335" stop-opacity="0.82"></stop>
+                              <stop offset="100%" stop-color="#ea4335" stop-opacity="0"></stop>
+                            </radialGradient>
+                            <radialGradient id="gemini-yellow-left-title" cx="2.25" cy="7" r="6.4" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#fbbc04"></stop>
+                              <stop offset="45%" stop-color="#fbbc04" stop-opacity="0.85"></stop>
+                              <stop offset="100%" stop-color="#fbbc04" stop-opacity="0"></stop>
+                            </radialGradient>
+                            <radialGradient id="gemini-green-bottom-title" cx="7.5" cy="12.75" r="7.2" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#34a853"></stop>
+                              <stop offset="45%" stop-color="#34a853" stop-opacity="0.82"></stop>
+                              <stop offset="100%" stop-color="#34a853" stop-opacity="0"></stop>
+                            </radialGradient>
+                          </defs>
+                          <path class="gemini-glyph-base" d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z" fill="#3186ff"></path>
+                          <g class="gemini-glyph-mesh" clip-path="url(#gemini-glyph-clip-title)">
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-red-top-title)"></rect>
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-green-bottom-title)"></rect>
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-yellow-left-title)"></rect>
+                          </g>
+                        </svg>
+                        <span class="model-option-label">Gemini 4 Hydrogen</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    id="model-node-summary"
+                    class="model-node-trigger"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    commandfor="model-submenu-summary"
+                    command="toggle-popover"
+                    title="Compresses older messages when context exceeds the token limit."
+                  >
+                    <span class="btn-halftone" aria-hidden="true"></span>
+                    <span class="btn-ripple" aria-hidden="true"></span>
+                    <span class="model-node-label">Summary</span>
+                    <span class="hint" aria-hidden="true">›</span>
+                  </button>
+                  <div id="model-submenu-summary" popover="auto" class="model-submenu">
+                    <div focusgroup="menu nomemory" aria-labelledby="model-node-summary" class="model-menu-list">
+                      <button type="button" class="model-option model-mode-btn" role="menuitemradio" data-node="summary" data-mode="local" aria-checked="false">
+                        <span class="btn-halftone" aria-hidden="true"></span>
+                        <span class="btn-ripple" aria-hidden="true"></span>
+                        <svg class="glyph-icon model-toggle-glyph" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M5.25 2.5L4.5 5.5C3.5 6.2 3 7.4 3 8.8v3.7h10V8.8c0-1.4-.5-2.6-1.5-3.3l-.75-3-1.75 1.8H7L5.25 2.5z"></path>
+                          <circle cx="6.25" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                          <circle cx="9.75" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                          <path d="M7.1 10.6c.45.4 1.35.4 1.8 0"></path>
+                        </svg>
+                        <span class="model-option-label">Qwen 2.5 3B</span>
+                      </button>
+                      <button type="button" class="model-option model-mode-btn" role="menuitemradio" data-node="summary" data-mode="online" aria-checked="true">
+                        <span class="btn-halftone" aria-hidden="true"></span>
+                        <span class="btn-ripple" aria-hidden="true"></span>
+                        <svg class="glyph-icon model-toggle-glyph" aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                          <defs>
+                            <clipPath id="gemini-glyph-clip-summary">
+                              <path d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z"></path>
+                            </clipPath>
+                            <radialGradient id="gemini-red-top-summary" cx="7.5" cy="1.25" r="7.2" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#ea4335"></stop>
+                              <stop offset="45%" stop-color="#ea4335" stop-opacity="0.82"></stop>
+                              <stop offset="100%" stop-color="#ea4335" stop-opacity="0"></stop>
+                            </radialGradient>
+                            <radialGradient id="gemini-yellow-left-summary" cx="2.25" cy="7" r="6.4" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#fbbc04"></stop>
+                              <stop offset="45%" stop-color="#fbbc04" stop-opacity="0.85"></stop>
+                              <stop offset="100%" stop-color="#fbbc04" stop-opacity="0"></stop>
+                            </radialGradient>
+                            <radialGradient id="gemini-green-bottom-summary" cx="7.5" cy="12.75" r="7.2" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#34a853"></stop>
+                              <stop offset="45%" stop-color="#34a853" stop-opacity="0.82"></stop>
+                              <stop offset="100%" stop-color="#34a853" stop-opacity="0"></stop>
+                            </radialGradient>
+                          </defs>
+                          <path class="gemini-glyph-base" d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z" fill="#3186ff"></path>
+                          <g class="gemini-glyph-mesh" clip-path="url(#gemini-glyph-clip-summary)">
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-red-top-summary)"></rect>
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-green-bottom-summary)"></rect>
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-yellow-left-summary)"></rect>
+                          </g>
+                        </svg>
+                        <span class="model-option-label">Gemini 4 Hydrogen</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    id="model-node-memory"
+                    class="model-node-trigger"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    commandfor="model-submenu-memory"
+                    command="toggle-popover"
+                    title="Extracts and recalls long-term facts across sessions."
+                  >
+                    <span class="btn-halftone" aria-hidden="true"></span>
+                    <span class="btn-ripple" aria-hidden="true"></span>
+                    <span class="model-node-label">Memory</span>
+                    <span class="hint" aria-hidden="true">›</span>
+                  </button>
+                  <div id="model-submenu-memory" popover="auto" class="model-submenu">
+                    <div focusgroup="menu nomemory" aria-labelledby="model-node-memory" class="model-menu-list">
+                      <button type="button" class="model-option model-mode-btn" role="menuitemradio" data-node="memory" data-mode="local" aria-checked="false">
+                        <span class="btn-halftone" aria-hidden="true"></span>
+                        <span class="btn-ripple" aria-hidden="true"></span>
+                        <svg class="glyph-icon model-toggle-glyph" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M5.25 2.5L4.5 5.5C3.5 6.2 3 7.4 3 8.8v3.7h10V8.8c0-1.4-.5-2.6-1.5-3.3l-.75-3-1.75 1.8H7L5.25 2.5z"></path>
+                          <circle cx="6.25" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                          <circle cx="9.75" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                          <path d="M7.1 10.6c.45.4 1.35.4 1.8 0"></path>
+                        </svg>
+                        <span class="model-option-label">Qwen 2.5 3B</span>
+                      </button>
+                      <button type="button" class="model-option model-mode-btn" role="menuitemradio" data-node="memory" data-mode="online" aria-checked="true">
+                        <span class="btn-halftone" aria-hidden="true"></span>
+                        <span class="btn-ripple" aria-hidden="true"></span>
+                        <svg class="glyph-icon model-toggle-glyph" aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                          <defs>
+                            <clipPath id="gemini-glyph-clip-memory">
+                              <path d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z"></path>
+                            </clipPath>
+                            <radialGradient id="gemini-red-top-memory" cx="7.5" cy="1.25" r="7.2" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#ea4335"></stop>
+                              <stop offset="45%" stop-color="#ea4335" stop-opacity="0.82"></stop>
+                              <stop offset="100%" stop-color="#ea4335" stop-opacity="0"></stop>
+                            </radialGradient>
+                            <radialGradient id="gemini-yellow-left-memory" cx="2.25" cy="7" r="6.4" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#fbbc04"></stop>
+                              <stop offset="45%" stop-color="#fbbc04" stop-opacity="0.85"></stop>
+                              <stop offset="100%" stop-color="#fbbc04" stop-opacity="0"></stop>
+                            </radialGradient>
+                            <radialGradient id="gemini-green-bottom-memory" cx="7.5" cy="12.75" r="7.2" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#34a853"></stop>
+                              <stop offset="45%" stop-color="#34a853" stop-opacity="0.82"></stop>
+                              <stop offset="100%" stop-color="#34a853" stop-opacity="0"></stop>
+                            </radialGradient>
+                          </defs>
+                          <path class="gemini-glyph-base" d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z" fill="#3186ff"></path>
+                          <g class="gemini-glyph-mesh" clip-path="url(#gemini-glyph-clip-memory)">
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-red-top-memory)"></rect>
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-green-bottom-memory)"></rect>
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-yellow-left-memory)"></rect>
+                          </g>
+                        </svg>
+                        <span class="model-option-label">Gemini 4 Hydrogen</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <hr>
+
+                  <button
+                    type="button"
+                    id="model-node-all"
+                    class="model-node-trigger"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    commandfor="model-submenu-all"
+                    command="toggle-popover"
+                    title="Switch all nodes between Ollama and Gemini."
+                  >
+                    <span class="btn-halftone" aria-hidden="true"></span>
+                    <span class="btn-ripple" aria-hidden="true"></span>
+                    <span class="model-node-label">All Nodes</span>
+                    <span class="hint" aria-hidden="true">›</span>
+                  </button>
+                  <div id="model-submenu-all" popover="auto" class="model-submenu">
+                    <div focusgroup="menu nomemory" aria-labelledby="model-node-all" class="model-menu-list">
+                      <button type="button" class="model-option model-mode-btn" role="menuitemradio" data-all-mode="local" aria-checked="false">
+                        <span class="btn-halftone" aria-hidden="true"></span>
+                        <span class="btn-ripple" aria-hidden="true"></span>
+                        <svg class="glyph-icon model-toggle-glyph" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M5.25 2.5L4.5 5.5C3.5 6.2 3 7.4 3 8.8v3.7h10V8.8c0-1.4-.5-2.6-1.5-3.3l-.75-3-1.75 1.8H7L5.25 2.5z"></path>
+                          <circle cx="6.25" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                          <circle cx="9.75" cy="8.4" r="0.65" fill="currentColor" stroke="none"></circle>
+                          <path d="M7.1 10.6c.45.4 1.35.4 1.8 0"></path>
+                        </svg>
+                        <span class="model-option-label">Qwen 2.5 3B</span>
+                      </button>
+                      <button type="button" class="model-option model-mode-btn" role="menuitemradio" data-all-mode="online" aria-checked="true">
+                        <span class="btn-halftone" aria-hidden="true"></span>
+                        <span class="btn-ripple" aria-hidden="true"></span>
+                        <svg class="glyph-icon model-toggle-glyph" aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                          <defs>
+                            <clipPath id="gemini-glyph-clip-all">
+                              <path d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z"></path>
+                            </clipPath>
+                            <radialGradient id="gemini-red-top-all" cx="7.5" cy="1.25" r="7.2" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#ea4335"></stop>
+                              <stop offset="45%" stop-color="#ea4335" stop-opacity="0.82"></stop>
+                              <stop offset="100%" stop-color="#ea4335" stop-opacity="0"></stop>
+                            </radialGradient>
+                            <radialGradient id="gemini-yellow-left-all" cx="2.25" cy="7" r="6.4" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#fbbc04"></stop>
+                              <stop offset="45%" stop-color="#fbbc04" stop-opacity="0.85"></stop>
+                              <stop offset="100%" stop-color="#fbbc04" stop-opacity="0"></stop>
+                            </radialGradient>
+                            <radialGradient id="gemini-green-bottom-all" cx="7.5" cy="12.75" r="7.2" gradientUnits="userSpaceOnUse">
+                              <stop offset="0%" stop-color="#34a853"></stop>
+                              <stop offset="45%" stop-color="#34a853" stop-opacity="0.82"></stop>
+                              <stop offset="100%" stop-color="#34a853" stop-opacity="0"></stop>
+                            </radialGradient>
+                          </defs>
+                          <path class="gemini-glyph-base" d="M8 1.25c.35 3.15 2.6 5.4 5.75 5.75-3.15.35-5.4 2.6-5.75 5.75-.35-3.15-2.6-5.4-5.75-5.75C5.4 6.65 7.65 4.4 8 1.25z" fill="#3186ff"></path>
+                          <g class="gemini-glyph-mesh" clip-path="url(#gemini-glyph-clip-all)">
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-red-top-all)"></rect>
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-green-bottom-all)"></rect>
+                            <rect x="2" y="1" width="12" height="12" fill="url(#gemini-yellow-left-all)"></rect>
+                          </g>
+                        </svg>
+                        <span class="model-option-label">Gemini 4 Hydrogen</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" id="send-btn" class="btn-primary send-btn" aria-label="Send message">
+            <span class="btn-halftone" aria-hidden="true"></span>
+            <span class="btn-ripple" aria-hidden="true"></span>
+            <span class="btn-label">
+              <svg class="glyph-icon" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 12.5v-9"></path>
+                <path d="M4.5 7L8 3.5 11.5 7"></path>
+              </svg>
+            </span>
+          </button>
+
+          <button type="button" id="cancel-btn" class="btn-secondary btn-danger cancel-btn" aria-label="Cancel execution" title="Cancel execution" hidden>
+            <span class="btn-halftone" aria-hidden="true"></span>
+            <span class="btn-ripple" aria-hidden="true"></span>
+            <span class="btn-label">
+              <svg class="glyph-icon" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
+                <rect x="4.25" y="4.25" width="7.5" height="7.5" rx="1.25"></rect>
+              </svg>
+            </span>
+          </button>
+        </form>
+      </footer>
+    </div>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 [project]
-name = "flaude"
+name = "reminis"
 version = "0.1.0"
 description = "A chatbot that asks before it acts, remembers who you are, and looks things up instead of making them up."
 readme = "README.md"
@@ -8,29 +8,25 @@ dependencies = [
     "langgraph",
     "langchain",
     "langchain-google-genai",
+    "langchain-ollama",
+    "langchain-community",
+    "langchain-chroma",
+    "langgraph-checkpoint-postgres",
     "langsmith",
     "pydantic",
     "python-dotenv",
-    "rich",
-    "pandas",
-    "numpy",
-    "langchain-community",
-    "duckduckgo-search",
-    "langchain-experimental",
+    "pyyaml",
+    "requests",
     "ddgs",
-    "networkx",
-    "matplotlib",
-    "catppuccin",
-    "termcolor",
-    "streamlit",
-    "watchdog",
-    "langgraph-checkpoint-sqlite",
     "sympy",
-    "langchain-chroma",
+    "chromadb",
     "pypdf",
-    "langgraph-checkpoint-postgres",
+    "fastapi",
+    "uvicorn[standard]",
+    "python-multipart",
     "psycopg[binary,pool]",
     "colorlog>=6.10.1",
+    "httpx2>=2.18.0",
 ]
 
 [dependency-groups]
@@ -38,6 +34,7 @@ dev = [
     "pytest",
     "ruff",
     "mypy",
+    "httpx",
 ]
 
 [tool.pytest.ini_options]

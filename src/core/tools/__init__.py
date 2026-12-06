@@ -1,3 +1,7 @@
+"""
+Agent tool registry and tool definitions public API exports.
+"""
+
 import sys
 
 from langchain_core.tools.base import BaseTool
@@ -22,10 +26,10 @@ try:
     logging.info("Tools module loading complete.")
 
 except Exception as e:
-    logging.error(f"Error loading tools module: {e}")
+    logging.info(f"Error loading tools module: {e}")
     raise MyException(e, sys) from e
 
-__all__ = [
+__all__: list[str] = [
     "available_tools",
     "file_search",
     "get_conversion_rate",

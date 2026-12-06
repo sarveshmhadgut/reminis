@@ -1,6 +1,6 @@
-# Flaude – LangGraph based Agentic Chatbot
+# Reminis – LangGraph based Agentic Chatbot
 
-Flaude turns the typical LLM chat experience into a capable, personal assistant. Instead of relying on a plain prompt-reply loop, it uses LangGraph to orchestrate a smart agentic workflow—combining persistent memory, dynamic tool execution, and human-in-the-loop safeguards—to give you a chatbot that actually reasons, researches, and remembers.
+Reminis turns the typical LLM chat experience into a capable, personal assistant. Instead of relying on a plain prompt-reply loop, it uses LangGraph to orchestrate a smart agentic workflow—combining persistent memory, dynamic tool execution, and human-in-the-loop safeguards—to give you a chatbot that actually reasons, researches, and remembers.
 
 ---
 
@@ -16,6 +16,7 @@ Flaude turns the typical LLM chat experience into a capable, personal assistant.
   - [State Schema and Delta Propagation](#state-schema-and-delta-propagation)
   - [Core Subsystems Deep Dive](#core-subsystems-deep-dive)
 - [How It Works](#how-it-works)
+- [Configuration Reference](#configuration-reference)
 - [Directory Structure](#directory-structure)
 - [Getting Started](#getting-started)
   - [1. Setup](#1-setup)
@@ -39,7 +40,7 @@ Under the hood it's a proper LangGraph agent, so it does a bit more than a plain
 
 Standard LLM wrappers fail in 5 major production areas:
 
-| Production Failure Mode | Standard LLM Wrapper | Flaude Cognitive Architecture |
+| Production Failure Mode | Standard LLM Wrapper | Reminis Cognitive Architecture |
 | :--- | :--- | :--- |
 | **Stateless Amnesia** | Loses context across sessions; requires repeating facts | **Dual-Layer Memory**: PostgresSaver (thread checkpoints) + PostgresStore (768-dim semantic vectors) |
 | **Autonomous Agent Liability** | Blind tool execution risking accidental cost/actions | **Human-in-the-Loop (HITL)**: Native `interrupt()` gate requiring human approval |
@@ -73,7 +74,7 @@ Standard LLM wrappers fail in 5 major production areas:
 | **Embeddings** | Google Generative AI Embeddings | Turning text into meaning |
 | **Document Loaders** | PyPDF, LangChain | Ingesting PDFs and text files |
 | **Tools** | DuckDuckGo, SymPy, Requests | Web, math, and currency |
-| **UI** | Streamlit | A clean, reactive chat interface |
+| **UI** | FastAPI, Uvicorn, Vanilla JS/CSS | Reactive Frosty Dots web interface with SSE streaming |
 | **Observability** | LangSmith | Tracing agent runs end-to-end |
 
 ---
@@ -91,10 +92,10 @@ Standard LLM wrappers fail in 5 major production areas:
   }
 }}%%
 graph TB
-    subgraph UI ["Client Layer (Streamlit UI & Custom CSS)"]
-        A["User Input / File Upload<br/>(src/ui/app.py)"]
-        B["Sidebar & Session Manager<br/>(src/ui/components/sidebar.py)"]
-        C["Live Token Streamer<br/>(src/ui/components/chat.py)"]
+    subgraph UI ["Client Layer (FastAPI & Frosty Dots UI)"]
+        A["User Input / File Upload<br/>(app/app.py)"]
+        B["Sidebar & Session Manager<br/>(app/static/app.js)"]
+        C["Live SSE Token Streamer<br/>(app/service.py)"]
         D["HITL Approval Modal<br/>(Approve / Reject Buttons)"]
     end
 
@@ -102,7 +103,7 @@ graph TB
         E["Compiled State Graph<br/>(graph.py)"]
         F["Memory Node<br/>(Semantic Search & Extraction)"]
         G["Chat Agent Node<br/>(Gemini 4 Hydrogen + Tools)"]
-        H["Tools Subgraph<br/>(approve_tools -> use_tools)"]
+        H["Tools Subgraph<br/>(approve_tools → use_tools)"]
         I["Summary Subgraph<br/>(route_summary -> summarize)"]
     end
 
@@ -171,7 +172,7 @@ graph TB
 
 ### LangGraph Workflow and Subgraphs (The Core State Machine)
 
-The application compiles two specialized subgraphs into a master state machine in [`src/core/workflow/graph.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/workflow/graph.py):
+The application compiles two specialized subgraphs into a master state machine in [`src/core/workflow/graph.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/workflow/graph.py):
 
 ```mermaid
 %%{init: {
@@ -244,7 +245,7 @@ flowchart TD
     classDef actionNode fill:#B5A3FF,color:#1e1e2e;
 
     class TC,USER_DECISION,ROUTE_SUMM decisionNode;
-    class APPROVE,HALT,USE_TOOLS,ABORT_TOOLS actionNode;
+    class M1,M2,M3,CHAT_NODE,APPROVE,HALT,USE_TOOLS,ABORT_TOOLS actionNode;
 
     linkStyle default stroke:#aaaaaa,stroke-width:1px;
 ```
@@ -253,7 +254,7 @@ flowchart TD
 
 ### State Schema and Delta Propagation
 
-The state schema is defined in [`src/core/workflow/state.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/workflow/state.py):
+The state schema is defined in [`src/core/workflow/state.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/workflow/state.py):
 
 ```python
 class MessagesState(TypedDict):
@@ -265,7 +266,7 @@ class MessagesState(TypedDict):
 
 - **`add_messages` Reducer**: LangGraph's prebuilt reducer handles both appending new messages (`AIMessage`, `HumanMessage`, `ToolMessage`) and deleting existing messages when a `RemoveMessage(id=...)` object is emitted.
 - **`messages_summary` Context Carrier**: An evolving string representing the compressed dialogue history prior to the active message window.
-- **Cross-Subgraph State Sync (`Command.PARENT`)**: In [`src/core/workflow/nodes.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/workflow/nodes.py), the `summarize` node runs inside the `summary_subgraph`. To update the parent graph's state and prune messages globally, it issues:
+- **Cross-Subgraph State Sync (`Command.PARENT`)**: In [`src/core/workflow/nodes.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/workflow/nodes.py), the `summarize` node runs inside the `summary_subgraph`. To update the parent graph's state and prune messages globally, it issues:
 
 ```python
 return Command(
@@ -284,9 +285,9 @@ return Command(
 
 ### Core Subsystems Deep Dive
 
-#### 1. Dual-Layer Semantic Memory ([`src/core/capabilities/memory.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/capabilities/memory.py))
+#### 1. Dual-Layer Semantic Memory ([`src/core/capabilities/memory.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/capabilities/memory.py))
 
-Flaude separates short-term conversation state from persistent user facts:
+Reminis separates short-term conversation state from persistent user facts:
 
 - **Thread Checkpointing (`PostgresSaver`)**: Captures exact snapshots of the active graph state, allowing threads to survive server restarts and seamlessly resume interruptions.
 - **Semantic Fact Store (`PostgresStore`)**: User memories are partitioned under namespace `("user_id", user_id)` and indexed with Google Generative AI embeddings (`models/gemini-embedding-2`, 768 dimensions).
@@ -303,17 +304,17 @@ class DecisionSchema(BaseModel):
     memories: list[MemorySchema]
 ```
 
-#### 2. Human-in-the-Loop (HITL) Execution Gate ([`src/core/workflow/nodes.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/workflow/nodes.py))
+#### 2. Human-in-the-Loop (HITL) Execution Gate ([`src/core/workflow/nodes.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/workflow/nodes.py))
 
 To prevent unmonitored execution of external tools:
 
 - **`approve_tools`**: Inspects `AIMessage.tool_calls` and triggers LangGraph's native `interrupt({"required_tools": [...]})`.
 - **`GraphInterrupt`**: Raises an interrupt exception, freezing graph state to PostgreSQL and unlocking Approve/Reject controls in the UI.
 - **Resumption**:
-  - User clicks **Approve**: Streamlit sends `Command(resume=True)` → routes to `use_tools`.
-  - User clicks **Reject**: Streamlit sends `Command(resume=False)` → routes to `__end__` with `"Tool execution was rejected."`
+  - User clicks **Approve**: Frosty Dots UI posts approval to FastAPI → sends `Command(resume=True)` → routes to `use_tools`.
+  - User clicks **Reject**: Frosty Dots UI posts rejection to FastAPI → sends `Command(resume=False)` → routes to `__end__` with `"Tool execution was rejected."`
 
-#### 3. Context Window Compactor & State Pruning ([`src/core/workflow/nodes.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/workflow/nodes.py))
+#### 3. Context Window Compactor & State Pruning ([`src/core/workflow/nodes.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/workflow/nodes.py))
 
 Prevents context window exhaustion without losing core background:
 
@@ -321,20 +322,20 @@ Prevents context window exhaustion without losing core background:
 - **Running Summary (`summarize`)**: When tokens > 8,000, `SUMMARY_CHAIN` condenses earlier messages into `messages_summary`.
 - **Pruning**: Emits `RemoveMessage(id=...)` on oldest messages (`state["messages"][:-4]`) and updates `messages_summary` on the parent graph via `Command(update=..., graph=Command.PARENT)`.
 
-#### 4. Thread-Isolated Language-Aware RAG ([`src/core/capabilities/rag.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/capabilities/rag.py))
+#### 4. Thread-Isolated Language-Aware RAG ([`src/core/capabilities/rag.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/capabilities/rag.py))
 
 - **Syntax-Aware Code Ingestion**: Maps file extensions to LangChain Language enums (`.py`, `.md`, `.js`, `.ts`, `.java`, `.cpp`, `.html`), preserving class and function AST boundaries.
 - **Thread Isolation**: Chroma collections are named after `current_thread`. Uploading a new file to the active thread clears and recreates the collection, ensuring zero cross-thread context contamination.
 
-#### 5. Tool Ecosystem ([`src/core/tools/`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/tools))
+#### 5. Tool Ecosystem ([`src/core/tools/`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/tools))
 
 | Tool | Implementation | File | Purpose | Why Not Let LLM Guess? |
 | :--- | :--- | :--- | :--- | :--- |
-| **`math_eval`** | `sympy.sympify(expression)` | [`math.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/tools/math.py) | High-precision arithmetic & algebra | Eliminates LLM math hallucinations; exact symbolic math engine. |
-| **`web_search`** | `DuckDuckGoSearchRun()` | [`web.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/tools/web.py) | Real-time web retrieval | Fetches live, post-training data without paid API quotas. |
-| **`get_conversion_rate`** | ExchangeRate-API via `requests.get` | [`web.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/tools/web.py) | Live foreign currency exchange | Forex rates fluctuate every minute; model weights cannot know current rates. |
-| **`file_search`** | `Path.cwd().rglob(filename)` | [`files.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/tools/files.py) | Local directory file search | Grants read-access to inspect local workspace files upon request. |
-| **`rag`** | Chroma VectorStore retriever | [`rag.py`](https://github.com/sarveshmhadgut/Flaude/blob/main/src/core/tools/rag.py) | Thread-isolated document retrieval | Dense semantic search over uploaded PDFs and codebases. |
+| **`math_eval`** | `sympy.sympify(expression)` | [`math.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/tools/math.py) | High-precision arithmetic & algebra | Eliminates LLM math hallucinations; exact symbolic math engine. |
+| **`web_search`** | `DDGS().text()` (`ddgs`) | [`web.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/tools/web.py) | Real-time web retrieval | Fetches live, post-training data without paid API quotas. |
+| **`get_conversion_rate`** | ExchangeRate-API via `requests.get` | [`web.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/tools/web.py) | Live foreign currency exchange | Forex rates fluctuate every minute; model weights cannot know current rates. |
+| **`file_search`** | `Path.cwd().rglob(filename)` | [`files.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/tools/files.py) | Local directory file search | Grants read-access to inspect local workspace files upon request. |
+| **`rag`** | Chroma VectorStore retriever | [`rag.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/tools/rag.py) | Thread-isolated document retrieval | Dense semantic search over uploaded PDFs and codebases. |
 
 ---
 
@@ -343,23 +344,48 @@ Prevents context window exhaustion without losing core background:
 Imagine you type: *"What is the current USD to JPY exchange rate?"*
 
 1. **Chat Node**: Gemini reads your message and decides this is a factual lookup — it shouldn't guess. It selects the `get_conversion_rate` tool.
-2. **Human-in-the-Loop**: Flaude pauses and asks: *"I'd like to call get_conversion_rate. Allow?"* You say yes.
+2. **Human-in-the-Loop**: Reminis pauses and asks: *"I'd like to call get_conversion_rate. Allow?"* You say yes.
 3. **Tool Node**: The tool fires, hits the Exchange Rate API, and returns live data.
 4. **Chat Node (again)**: Gemini reads the result and writes a clean, natural response.
-5. **Memory Node**: Flaude checks if there's anything worth keeping — like *"User tracks currency rates"* — and stores it for next time.
+5. **Memory Node**: Reminis checks if there's anything worth keeping — like *"User tracks currency rates"* — and stores it for next time.
 6. **Summary Node (if needed)**: If the conversation is running long, older messages get compressed into a summary so nothing important gets dropped.
+
+---
+
+## Configuration Reference
+
+Runtime hyperparameters, paths, and prompt templates are externalized in `configs/`:
+
+- **[`configs/params.yaml`](https://github.com/sarveshmhadgut/reminis/blob/main/configs/params.yaml)**:
+  - `LANGSMITH_PROJECT` / `LANGCHAIN_TRACING_V2`: LangSmith project name (`reminis-app`) and tracing toggle.
+  - `LLM`: Model (`gemini-4-hydrogen`), `thinking_level` (`medium`), `temperature` (`1.3`), and `max_output_tokens` (`3000`).
+  - `MAX_TOKENS` / `MEMORY_SEARCH_K`: Token compaction threshold (`8000`) and top-k semantic memories (`5`).
+  - `RETRIEVER` / `EMBEDDINGS` / `INGESTION_PIPELINE`: Chroma similarity search (`k: 4`), `models/gemini-embedding-2` (`output_dimensionality: 768`), and text splitter (`chunk_size: 1000`, `chunk_overlap: 200`).
+  - `FILES`: Local paths for SQLite metadata (`data/db/`), Chroma storage (`data/db/chroma`), and uploaded documents (`data/uploads`).
+  - `MemorySchema` / `DecisionSchema`: Field descriptions driving structured memory extraction.
+- **[`configs/prompts.yaml`](https://github.com/sarveshmhadgut/reminis/blob/main/configs/prompts.yaml)**:
+  - `MEMORY` (`SYSTEM` / `USER`): Long-term fact extraction rules with `<memories>` and `<user_message>` XML sandboxing.
+  - `CHAT` (`SYSTEM`): Assistant persona, RAG routing rules, and `<active_document>`, `<summary>`, `<memories>` XML boundaries.
+  - `SUMMARIZE` (`SYSTEM`): Rolling conversation compression instructions.
 
 ---
 
 ## Directory Structure
 
 ```text
-Flaude/
+reminis/
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml              # Ruff format, lint, and MyPy on every push
 │       └── codeql.yml          # Weekly CodeQL security scan
-├── configs/                    # YAML config files (model params, paths, etc.)
+├── app/
+│   ├── static/                 # Frosty Dots web UI (index.html, styles.css, app.js)
+│   ├── app.py                  # FastAPI application & SSE/REST endpoints
+│   ├── schemas.py              # Pydantic request/response models
+│   └── service.py              # LangGraph streaming & thread orchestration service
+├── configs/                    # YAML config files (params.yaml, prompts.yaml)
+├── data/                       # SQLite DBs, Chroma vector store, and uploaded files
+├── logs/                       # Rotating application runtime log files
 ├── src/
 │   ├── core/
 │   │   ├── agents/             # LLM chain definitions (chat, memory, summary)
@@ -367,17 +393,14 @@ Flaude/
 │   │   ├── tools/              # Web search, math, RAG tool, file search
 │   │   └── workflow/           # LangGraph graph, node functions, state schema
 │   ├── exception/              # Custom exception with file + line tracing
-│   ├── infra/                  # DB connections, LLM init, CSS loader
-│   ├── logger/                 # Rotating file + coloured console logger
-│   └── ui/
-│       ├── assets/             # Custom CSS styling (styles.css)
-│       ├── components/         # Streamlit chat and sidebar components
-│       ├── app.py              # Main Streamlit web application
-│       └── state.py            # Session state initialization
+│   ├── infra/                  # DB connections, LLM init, config loader
+│   └── logger/                 # Rotating file + coloured console logger
 ├── tests/                      # Automated unit and integration test suite
-├── main.py                     # Entry point launcher
+├── .dockerignore
+├── Dockerfile                  # Hardened multi-stage container build
+├── main.py                     # Uvicorn/FastAPI entry point launcher
 ├── pyproject.toml
-├── run_tests.sh               # Curated test runner (supports --fix & --no-sync)
+├── run_tests.sh                # Curated test runner (supports --fix & --no-sync)
 └── uv.lock
 ```
 
@@ -390,8 +413,8 @@ Flaude/
 Clone the repo and install everything with `uv`:
 
 ```bash
-git clone https://github.com/sarveshmhadgut/Flaude.git
-cd Flaude
+git clone https://github.com/sarveshmhadgut/reminis.git
+cd reminis
 uv sync
 ```
 
@@ -419,7 +442,7 @@ EXCHANGE_RATE_KEY="your_exchangerate_api_key_here"
 LANGCHAIN_API_KEY="your_langsmith_api_key_here"
 ```
 
-Flaude uses **PostgreSQL** via `DB_URI` for persistent session checkpointing (`PostgresSaver`) and semantic fact storage (`PostgresStore`). Point it to your running Postgres database instance. Local SQLite databases (`data/db/`) handle conversation metadata and thread title mappings automatically.
+Reminis uses **PostgreSQL** via `DB_URI` for persistent session checkpointing (`PostgresSaver`) and semantic fact storage (`PostgresStore`). Point it to your running Postgres database instance. Local SQLite databases (`data/db/`) handle conversation metadata and thread title mappings automatically.
 
 ### 3. Run
 
@@ -429,10 +452,10 @@ Launch the application via the entry point launcher:
 uv run python main.py
 ```
 
-Alternatively, launch Streamlit directly:
+Alternatively, launch FastAPI via Uvicorn directly:
 
 ```bash
-uv run streamlit run src/ui/app.py
+uv run uvicorn app.app:app
 ```
 
-Open [http://localhost:8501](http://localhost:8501) and start chatting.
+Open [http://localhost:8000](http://localhost:8000) and start chatting.

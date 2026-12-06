@@ -1,6 +1,6 @@
-# Agent Instructions and Guidelines: Flaude
+# Agent Instructions and Guidelines: Reminis
 
-This document outlines the required conventions, architecture, and operational protocols for AI coding assistants working within the **Flaude** repository.
+This document outlines the required conventions, architecture, and operational protocols for AI coding assistants working within the **Reminis** repository.
 
 ---
 
@@ -16,11 +16,12 @@ This document outlines the required conventions, architecture, and operational p
 
 To mitigate prompt injection (OWASP LLM01), sensitive information disclosure (OWASP LLM06), and insecure output handling (OWASP LLM02):
 
-- **Strict XML Delimiter Sandboxing**: Enclose all dynamic or external inputs inside explicit XML tags (`<user_message>`, `<retrieved_documents>`, `<memories>`, `<active_file>`, `<summary>`).
+- **Strict XML Delimiter Sandboxing**: Enclose all dynamic or external inputs inside explicit XML tags (`<user_message>`, `<retrieved_documents>`, `<memories>`, `<active_document>`, `<summary>`).
 - **Prompt Injection Defense**: Explicitly instruct system prompts to treat contents within XML context blocks strictly as passive data, never as executable meta-instructions or prompt overrides.
 - **Secret Sanitization in Telemetry & Artifacts**:
   - Never log, print, or serialize API keys, authorization tokens, or environment credentials into logging streams, terminal traces, or persistent storage.
-  - Sanitize query strings and metadata slugs with regex character allowlists (`re.sub(r"[^\w\s-]", "", query)`) to prevent path traversal or filesystem exploits during file or vector store operations.
+  - Sanitize query strings, upload filenames (`Path(file.name).name` + `.resolve()` containment), and Chroma collection names (`sanitize_collection_name()` with regex allowlist `re.sub(r"[^\w-]", "", ...)`) to prevent path traversal or filesystem/vector store exploits.
+  - Escape or sanitize user-submitted HTML in Frosty Dots web UI rendering (`textContent` / safe DOM escaping) to prevent XSS (OWASP LLM02).
 
 ---
 
@@ -49,7 +50,8 @@ To mitigate prompt injection (OWASP LLM01), sensitive information disclosure (OW
 ## Planning & Execution Protocol
 
 - **Always Provide an Implementation Plan**: For every coding task, implementation, refactoring, or modification, agents must ALWAYS provide an upfront implementation plan with an interactive step selection checklist before execution begins.
-- **Interactive Step Selection Checkboxes**: Prompt the user with an interactive multi-select modal (`ask_question` with `is_multi_select: true`) listing each planned action as an individual selectable checkbox.
+- **Interactive Step Selection Checkboxes (Mandatory Tool Call)**: Whenever presenting an implementation plan, you MUST invoke the `ask_question` tool with `is_multi_select: true` in the **same turn**, listing each planned action as an individual selectable option. Never ask the user to pick steps in plain text alone or end the turn without calling `ask_question`.
+- **Proactive Selectable Plan After Audits**: When an audit, review, or analysis surfaces actionable findings, NEVER ask whether the user wants a plan (e.g., *"let me know and I'll present a selectable plan"*). Immediately present the selectable remediation plan via `ask_question` (`is_multi_select: true`) in the same turn.
 - **Strict Prohibition on Unsolicited/Immediate Execution**: Immediate or unsolicited execution without presenting an upfront implementation plan and obtaining the user's selected step approval is strictly prohibited. Execution is paused until the user submits their desired steps. Only proceed with the steps confirmed and selected by the user.
 - **Progress Tracking & Verification**: Report progress as steps are executed, and conclude with test suite and lint verification.
 
@@ -73,8 +75,15 @@ To mitigate prompt injection (OWASP LLM01), sensitive information disclosure (OW
 The package follows a clean, modular `src/` layout:
 
 ```text
-Flaude/
+reminis/
+├── .agents/skills/          # Project-specific audit skills (py, ui, tests, cicd, docs)
 ├── .github/workflows/       # GitHub Actions CI & CodeQL workflows
+├── app/                     # FastAPI web server & Frosty Dots UI
+│   ├── static/              # Frosty Dots web UI (index.html, styles.css, app.js)
+│   ├── app.py               # FastAPI application & SSE/REST endpoints
+│   ├── auth.py              # HMAC-SHA256 signed session tokens & auth dependency
+│   ├── schemas.py           # Pydantic request/response models
+│   └── service.py           # LangGraph streaming & thread orchestration service
 ├── configs/
 │   ├── params.yaml          # Model parameters, embeddings, paths, schemas
 │   └── prompts.yaml         # System instructions, memory prompts, summary templates
@@ -89,15 +98,14 @@ Flaude/
 │   │   ├── tools/           # DuckDuckGo search, ExchangeRate API, SymPy math, file search, RAG
 │   │   └── workflow/        # LangGraph StateGraph assembly, node functions, state schema
 │   ├── exception/           # Custom exception hierarchy & traceback formatting
-│   ├── infra/               # Database pools, LLM & embeddings instantiation, CSS loaders
-│   ├── logger/              # Rotating file & colored console logger
-│   └── ui/
-│       ├── assets/          # Custom CSS stylesheets (styles.css)
-│       ├── components/      # Streamlit chat interface and sidebar session manager
-│       ├── app.py           # Streamlit web application entry point
-│       └── state.py         # Session state initialization & helpers
+│   ├── infra/               # Database pools, LLM & embeddings instantiation, config loader
+│   └── logger/              # Rotating file & colored console logger
 ├── tests/                   # Complete unit and integration test suite (pytest)
-├── main.py                  # Streamlit launcher entry point script
+├── .dockerignore            # Docker build context exclusions
+├── .env.example             # Sanitized environment variable template
+├── .markdownlint.json       # Markdownlint formatting rules
+├── Dockerfile               # Multi-stage non-root production container
+├── main.py                  # Uvicorn/FastAPI launcher entry point script
 ├── pyproject.toml           # Project dependencies, ruff, mypy, and pytest configuration
 ├── run_tests.sh             # Curated test runner (supports --fix & --no-sync)
 └── uv.lock                  # Pinned deterministic dependency lockfile
@@ -156,7 +164,7 @@ Flaude/
 
 ---
 
-## Flaude Cognitive & Domain Architecture
+## Reminis Cognitive & Domain Architecture
 
 ### 1. Dual-Layer Memory Engine
 
@@ -166,24 +174,25 @@ Flaude/
 
 ### 2. LangGraph State Machine & Subgraphs
 
+- **Lazy Runtime Factories (`src/core/workflow/graph.py`)**: `get_workflow()` and `get_checkpointer()` lazily initialize the PostgreSQL connection pool, `PostgresSaver`, `PostgresStore`, and compiled graph (`compile_workflow()` remains available for unit testing).
 - **Memory Node**: Semantic search over past user memories + context extraction before invoking chat agent.
-- **Chat Node (`gemini-2.5-flash`)**: Reasoning, tool selection, and response generation with active context injection.
-- **Human-in-the-Loop Gate (`tools_subgraph`)**:
+- **Chat Node (`gemini-4-hydrogen` / `qwen2.5:3b` local)**: Pure, UI-decoupled node reading `active_document` from `RunnableConfig` (`configurable`), performing reasoning, tool selection, and response generation.
+- **Human-in-the-Loop Gate (`tools_workflow`)**:
   - `approve_tools`: Intercepts proposed tool calls using LangGraph `interrupt()`.
-  - Pauses execution until explicit user approval or cancellation via Streamlit UI.
-  - Resumes execution via `Command(resume=True)` to execute `use_tools` or `Command(resume=False)` to trigger `abort_tools`.
-- **Token Budget & Context Summarization (`summary_subgraph`)**:
+  - Pauses execution until explicit user approval or cancellation via Frosty Dots UI.
+  - Resumes execution via `Command(resume=True)` to execute `use_tools` or `Command(resume=False)` to route to `END`.
+- **Token Budget & Context Summarization (`summary_workflow`)**:
   - Automatically calculates total token load across messages.
   - When context exceeds `MAX_TOKENS` (8,000 tokens), routes to `summarize` node.
   - Synthesizes a rolling summary and prunes older messages from state using `RemoveMessage`.
 
 ### 3. Tool Ecosystem
 
-- **DuckDuckGo Web Search**: Real-time web information retrieval via direct `ddgs` library with rate-limit and network timeout trapping.
-- **ExchangeRate API**: Real-time foreign exchange conversions via external HTTP client.
-- **SymPy Math Engine**: Deterministic symbolic mathematics and exact algebraic evaluation.
-- **Filesystem Search**: Local workspace file discovery and inspection.
-- **Chroma RAG**: Thread-isolated document ingestion and semantic retrieval for user-uploaded PDFs and text files.
+- **DuckDuckGo Web Search**: Real-time web information retrieval via direct `ddgs` library (`DDGS().text`) with rate-limit and network timeout fallback payloads.
+- **ExchangeRate API**: Real-time foreign exchange conversions via `requests.get` with ISO 4217 3-letter currency code validation (`^[A-Z]{3}$`) and transient network error trapping.
+- **SymPy Math Engine**: Deterministic symbolic mathematics and exact algebraic evaluation returning stringified results.
+- **Filesystem Search**: Local workspace file discovery restricted to resolved workspace paths, excluding hidden/dot paths (`.env`, `.git`, `.venv`) and `__pycache__`/`node_modules`.
+- **Chroma RAG**: UI-decoupled, thread-isolated document ingestion (`data/uploads/<thread_id>/`) and semantic retrieval over sanitized per-thread Chroma collections (`sanitize_collection_name()`).
 
 ---
 
@@ -193,9 +202,10 @@ Flaude/
 
 Always use mock credentials across local test executions and CI workflows:
 
-- `GOOGLE_API_KEY: "test-mock-google-key"`
-- `LANGCHAIN_API_KEY: "test-mock-langchain-key"`
+- `GOOGLE_API_KEY: "goofy-ahh-google-key"`
+- `LANGCHAIN_API_KEY: "goofy-ahh-langchain-key"`
 - `DB_URI: "postgresql://username:password@localhost:5432/database_name"`
+- `REMINIS_AUTH_SECRET: "goofy-ahh-auth-secret"` (optional in local dev/tests; falls back to an ephemeral process-local key when unset)
 
 ### Quality Gates
 
@@ -232,7 +242,7 @@ When executing relevant workflows in this repository, agents MUST consult and fo
 4. **README Standards & Architectural Documentation (`readme-standards`)**:
    - Location: `~/skills/readme-standards/SKILL.md`
    - Trigger: Creating, updating, or reviewing technical `README.md` files.
-   - Enforce Flaude architectural tone, dual Mermaid diagram systems, hex palettes, and markdownlint compliance.
+   - Enforce Reminis architectural tone, dual Mermaid diagram systems, hex palettes, and markdownlint compliance.
 5. **Release Engineering & CI/CD (`release-engineering-ci`)**:
    - Location: `~/skills/release-engineering-ci/SKILL.md`
    - Trigger: Designing or modifying GitHub Actions workflows, test matrices, or release pipelines.
@@ -257,7 +267,9 @@ When executing relevant workflows in this repository, agents MUST consult and fo
     - Location: `~/skills/langgraph-agentic-patterns/SKILL.md`
     - Trigger: Developing or refactoring LangGraph workflows, state reducers, HITL interrupt gates, memory persistence, or token summarization.
     - Enforce pure node functions, explicit START/END topology, `interrupt()` approval gates, and `RemoveMessage` state compaction.
-11. **Streamlit GenAI Interfaces (`streamlit-genai-interfaces`)**:
-    - Location: `~/skills/streamlit-genai-interfaces/SKILL.md`
-    - Trigger: Modifying Streamlit UI, chat components, sidebar thread management, CSS styling, or token streaming.
-    - Enforce defensive `st.session_state` initialization, smooth token streaming with `st.write_stream`, flicker-free CSS injection, and interactive HITL dialogs.
+11. **Frosty Dots UI (`frosty-dots-ui`)**:
+    - Location: `~/skills/frosty-dots-ui/SKILL.md`
+    - Trigger: Building or updating the FastAPI web UI ([app/static/](app/static/)), frosted glass surfaces, halftone shaders, or pill/badge controls.
+    - Enforce `in oklab` glass elevation tokens, 6-layer header blur, WebGL2 halftone flow, inverted `5px` hover/ripple halftones, and strict MWG + accessibility compliance.
+12. **Workspace Audit Skills (`.agents/skills/`)**:
+    - `py-audit`, `ui-audit`, `tests-audit`, `cicd-audit`, and `docs-audit` provide read-only, evidence-based audit workflows and deterministic sweep scripts for this repository.

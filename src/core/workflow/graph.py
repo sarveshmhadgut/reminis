@@ -1,4 +1,5 @@
 import sys
+from functools import lru_cache
 from typing import Any
 
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -85,38 +86,52 @@ def compile_workflow(checkpointer: PostgresSaver, store: PostgresStore) -> Compi
         return workflow
 
     except Exception as e:
-        logging.error(f"Failed to compile graph workflow: {e}")
+        logging.info(f"Failed to compile graph workflow: {e}")
         raise MyException(e, sys) from e
 
 
-try:
-    logging.info("Initializing PostgreSQL connection pool...")
-    if not DB_URI:
-        raise ValueError("DB_URI is required.")
-    pool: Any = ConnectionPool(conninfo=DB_URI, kwargs={"autocommit": True})
-    logging.info("PostgreSQL connection pool initialized.")
+@lru_cache(maxsize=1)
+def _get_runtime() -> tuple[PostgresSaver, PostgresStore, CompiledStateGraph]:
+    """Lazily initializes PostgreSQL pool, checkpointer, store, and compiled workflow."""
+    try:
+        logging.info("Initializing PostgreSQL connection pool...")
+        if not DB_URI:
+            raise ValueError("DB_URI is required.")
+        pool: Any = ConnectionPool(conninfo=DB_URI, kwargs={"autocommit": True})
+        logging.info("PostgreSQL connection pool initialized.")
 
-    logging.info("Setting up PostgreSQL checkpointer...")
-    checkpointer = PostgresSaver(conn=pool)
-    checkpointer.setup()
-    logging.info("PostgreSQL checkpointer setup completed.")
+        logging.info("Setting up PostgreSQL checkpointer...")
+        checkpointer = PostgresSaver(conn=pool)
+        checkpointer.setup()
+        logging.info("PostgreSQL checkpointer setup completed.")
 
-    logging.info("Setting up PostgreSQL store...")
-    store = PostgresStore(
-        conn=pool,
-        index={
-            "dims": 768,
-            "embed": get_embeddings(params=PARAMS_CONFIGS.get("EMBEDDINGS", {})),
-        },
-    )
-    store.setup()
-    logging.info("PostgreSQL store setup completed.")
+        logging.info("Setting up PostgreSQL store...")
+        store = PostgresStore(
+            conn=pool,
+            index={
+                "dims": 768,
+                "embed": get_embeddings(params=PARAMS_CONFIGS.get("EMBEDDINGS", {})),
+            },
+        )
+        store.setup()
+        logging.info("PostgreSQL store setup completed.")
 
-    workflow: CompiledStateGraph = compile_workflow(checkpointer=checkpointer, store=store)
+        compiled_workflow: CompiledStateGraph = compile_workflow(checkpointer=checkpointer, store=store)
+        return checkpointer, store, compiled_workflow
 
-except Exception as e:
-    logging.error(f"Failed to initialize graph database components: {e}")
-    raise MyException(e, sys) from e
+    except Exception as e:
+        logging.info(f"Failed to initialize graph database components: {e}")
+        raise MyException(e, sys) from e
 
 
-__all__ = ["compile_workflow", "workflow"]
+def get_checkpointer() -> PostgresSaver:
+    """Returns the lazily initialized PostgreSQL checkpointer."""
+    return _get_runtime()[0]
+
+
+def get_workflow() -> CompiledStateGraph:
+    """Returns the lazily compiled LangGraph workflow."""
+    return _get_runtime()[2]
+
+
+__all__: list[str] = ["compile_workflow", "get_checkpointer", "get_workflow"]

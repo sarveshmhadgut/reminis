@@ -1,7 +1,6 @@
 import sys
 from typing import Any
 
-import yaml
 from langchain_chroma import Chroma
 from langchain_core.documents.base import Document
 from langchain_core.runnables import RunnableConfig
@@ -9,15 +8,12 @@ from langchain_core.tools import tool
 from langchain_core.vectorstores.base import VectorStoreRetriever
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
+from src.core.capabilities.rag import sanitize_collection_name
 from src.exception import MyException
-from src.infra.config import ROOT_DIR, get_embeddings
+from src.infra.config import PARAMS_CONFIGS, ROOT_DIR, get_embeddings
 from src.logger import logging
 
-try:
-    PARAMS_CONFIGS = yaml.safe_load((ROOT_DIR / "configs/params.yaml").read_text(encoding="utf-8"))
-    VECTOR_DB_PATH = str(ROOT_DIR / PARAMS_CONFIGS.get("FILES", {}).get("VECTOR_DB_PATH", ""))
-except Exception as e:
-    raise MyException(e, sys) from e
+VECTOR_DB_PATH = str(ROOT_DIR / PARAMS_CONFIGS.get("FILES", {}).get("VECTOR_DB_PATH", ""))
 
 
 @tool(name_or_callable="rag")
@@ -32,7 +28,7 @@ def rag_tool(query: str, config: RunnableConfig) -> dict[str, Any]:
         config (RunnableConfig): Execution configuration containing the thread ID.
 
     Returns:
-        Dict[str, Any]:
+        dict[str, Any]:
             - A dictionary containing the retrieved text or an error message.
 
     Raises:
@@ -41,7 +37,7 @@ def rag_tool(query: str, config: RunnableConfig) -> dict[str, Any]:
     try:
         logging.info(f"Executing rag_tool for {query}...")
 
-        current_thread: str = config.get("configurable", {}).get("thread_id", "")
+        current_thread: str = sanitize_collection_name(config.get("configurable", {}).get("thread_id", ""))
         embeddings: GoogleGenerativeAIEmbeddings = get_embeddings(params=PARAMS_CONFIGS.get("EMBEDDINGS", {}))
         vector_store: Chroma = Chroma(
             collection_name=current_thread,
@@ -62,8 +58,8 @@ def rag_tool(query: str, config: RunnableConfig) -> dict[str, Any]:
         }
 
     except Exception as e:
-        logging.error(f"Failed to execute rag_tool : {e}")
+        logging.info(f"Failed to execute rag_tool : {e}")
         raise MyException(e, sys) from e
 
 
-__all__ = ["rag_tool"]
+__all__: list[str] = ["rag_tool"]

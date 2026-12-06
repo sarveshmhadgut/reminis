@@ -1,0 +1,33 @@
+# Version control & IDE
+.git/
+.gitignore
+.github/
+.vscode/
+.idea/
+.DS_Store
+
+# Secrets & environment
+.env
+.env.*
+
+# Virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[oc]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Runtime data & logs
+data/db/*
+!data/db/.gitkeep
+data/uploads/*
+!data/uploads/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# Tests & local dev scripts
+tests/
+run_tests.sh
+.agents/

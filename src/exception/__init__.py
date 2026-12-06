@@ -49,4 +49,4 @@ class MyException(Exception):
         return self.error_message
 
 
-__all__ = ["MyException", "error_message_detail"]
+__all__: list[str] = ["MyException", "error_message_detail"]

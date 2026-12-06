@@ -1,10 +1,53 @@
-LANGSMITH_PROJECT: flaude-app
+LANGSMITH_PROJECT: reminis-app
 LANGCHAIN_TRACING_V2: true
 
 LLM:
-  model: "gemini-2.5-flash"
-  temperature: 1.3
-  max_output_tokens: 3000
+  GENERATION:
+    model: "gemini-4-hydrogen"
+    thinking_level: "medium"
+    temperature: 1.3
+    max_output_tokens: 3000
+  TITLE:
+    model: "gemini-4-hydrogen"
+    thinking_level: "low"
+    temperature: 0.7
+    max_output_tokens: 100
+  SUMMARY:
+    model: "gemini-4-hydrogen"
+    thinking_level: "low"
+    temperature: 0.5
+    max_output_tokens: 1000
+  MEMORY:
+    model: "gemini-4-hydrogen"
+    thinking_level: "low"
+    temperature: 0.0
+    max_output_tokens: 512
+
+LOCAL_LLM:
+  GENERATION:
+    model: "qwen2.5:3b"
+    temperature: 0.7
+    num_predict: 1024
+    client_kwargs:
+      timeout: 60.0
+  TITLE:
+    model: "qwen2.5:3b"
+    temperature: 0.7
+    num_predict: 128
+    client_kwargs:
+      timeout: 60.0
+  SUMMARY:
+    model: "qwen2.5:3b"
+    temperature: 0.5
+    num_predict: 512
+    client_kwargs:
+      timeout: 60.0
+  MEMORY:
+    model: "qwen2.5:3b"
+    temperature: 0.0
+    num_predict: 256
+    client_kwargs:
+      timeout: 60.0
 
 MAX_TOKENS: 8000
 MEMORY_SEARCH_K: 5
@@ -23,9 +66,8 @@ INGESTION_PIPELINE:
   chunk_overlap: 200
 
 FILES:
-  CSS_FILEPATH: src/ui/assets/styles.css
-  CHAT_DB_FILEPATH: data/db/flaude_chats.db
-  MAPPING_DB_FILEPATH: data/db/flaude_mapping.db
+  CHAT_DB_FILEPATH: data/db/reminis_chats.db
+  MAPPING_DB_FILEPATH: data/db/reminis_mapping.db
   VECTOR_DB_PATH: data/db/chroma
   FILES_DIRNAME: data/uploads
 

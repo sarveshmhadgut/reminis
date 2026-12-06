@@ -1,0 +1,2607 @@
+@layer reset, base, theme, components, utilities;
+
+@layer theme {
+  :root {
+    color-scheme: dark;
+    background-color: var(--bg-deep);
+    interpolate-size: allow-keywords;
+
+    /* Elevation Scale */
+    --bg-deep: #050505;
+    --bg-panel: #0c0c0c;
+    --bg-surface: #151515;
+    --bg-surface-elevated: #1c1c1c;
+
+    /* Accent & Mocha Palette */
+    --accent: #0a84ff;
+    --accent-light: #409cff;
+    --accent-dark: #007aff;
+    --accent-obsidian: #0a1d36;
+    --mocha-white: #f8f6fc;
+    --mocha-mauve: #c084fc;
+    --mocha-teal: #91ffed;
+    --mocha-sapphire: #7dd6ff;
+
+    /* Semantic Palette */
+    --color-o: #ffe2c6;
+    --color-g: #91ffed;
+    --miss: #f69597;
+
+    /* Foregrounds */
+    --primary: #ffffff;
+    --secondary: #e0e8ff;
+    --muted: #8a98ad;
+    --dim: #244066;
+
+    /* Halftone & Glass Tokens */
+    --halftone-cell: 2.5px;
+    --halftone-contrast: 7;
+    --radius-lg: 14px;
+    --radius-sm: 10px;
+    --radius-bubble: 16px;
+    --radius-pill: 9999px;
+    --header-clearance: 5rem;
+    --in-oklab: ;
+
+    --glass-blur: blur(28px) saturate(175%) brightness(1.06);
+    --glass-blur-sm: blur(16px) saturate(155%) brightness(1.04);
+    --glass-rim: #ffffff0c;
+    --glass-highlight: #ffffff14;
+    --glass-sheen: #ffffff08;
+
+    --panel-bg: var(--bg-panel);
+    --panel-surface: var(--bg-surface);
+    --panel-accent: var(--accent);
+    --panel-accent-hover: var(--accent);
+    --panel-header-bg: linear-gradient(
+      90deg var(--in-oklab),
+      color-mix(in oklab, var(--accent) 10%, transparent),
+      color-mix(in oklab, var(--accent) 2%, transparent) 75%,
+      transparent 100%
+    );
+
+    --font-heading: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-body: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'Product Sans', 'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace;
+    --font-display: var(--font-heading);
+    --font-sans: var(--font-body);
+
+    --scrollbar-track: #0c0c0c;
+    --scrollbar-thumb: #3a3752;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  @supports (background: linear-gradient(in oklab, white, black)) {
+    :root {
+      --in-oklab: in oklab;
+    }
+  }
+}
+
+@property --ripple-r {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --ripple-w {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 35px;
+}
+
+@property --ripple-l {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 60px;
+}
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    block-size: 100%;
+  }
+
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  ol,
+  pre {
+    margin: 0;
+  }
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-deep);
+  }
+
+  body {
+    background: transparent;
+    color: var(--primary);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  :where(button, a, input, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @supports not (scrollbar-color: auto) {
+    .conversations-list::-webkit-scrollbar,
+    .active-document::-webkit-scrollbar,
+    .messages-list::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .conversations-list::-webkit-scrollbar-track,
+    .active-document::-webkit-scrollbar-track,
+    .messages-list::-webkit-scrollbar-track {
+      background: var(--scrollbar-track);
+    }
+
+    .conversations-list::-webkit-scrollbar-thumb,
+    .active-document::-webkit-scrollbar-thumb,
+    .messages-list::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+      border-radius: 4px;
+    }
+  }
+}
+
+@layer components {
+  /* Top-Anchored WebGL2 Halftone Canvas */
+  .canvas-halftone {
+    position: fixed;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    z-index: 0;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    opacity: 0;
+    transition: opacity 0.65s ease;
+  }
+
+  body.is-streaming .canvas-halftone {
+    opacity: 0.55;
+  }
+
+  .skip-link:focus-visible {
+    position: fixed;
+    inset-block-start: 0.75rem;
+    inset-inline-start: 0.75rem;
+    z-index: 100;
+    padding: 0.5rem 1rem;
+    background-color: var(--accent);
+    color: var(--bg-deep);
+    border-radius: var(--radius-pill);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  /* App Shell */
+  .app-shell {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 288px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    block-size: 100dvh;
+    inline-size: 100%;
+    overflow: hidden;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: grid-template-columns 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  /* Frosted Glass Panel + 2.5px Halftone */
+  .panel {
+    position: relative;
+  }
+
+  .panel-inner {
+    position: relative;
+    border-radius: 2rem;
+    overflow: hidden;
+    background-color: transparent;
+    background-image:
+      linear-gradient(160deg var(--in-oklab), var(--glass-sheen) 0%, transparent 45%),
+      radial-gradient(
+        ellipse 205px 240px at 0% 0% var(--in-oklab),
+        color-mix(in oklab, var(--panel-surface) 42%, transparent) 0%,
+        color-mix(in oklab, var(--panel-bg) 34%, transparent) 64%,
+        transparent 92%
+      ),
+      linear-gradient(
+        180deg var(--in-oklab),
+        color-mix(in oklab, var(--panel-bg) 38%, transparent) 0%,
+        color-mix(in oklab, var(--panel-bg) 32%, transparent) 100%
+      );
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      inset 0 0 0 1px var(--glass-rim);
+  }
+
+  .panel-halftone {
+    --halftone-cell: 2.5px;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.38;
+    mix-blend-mode: screen;
+    isolation: isolate;
+  }
+
+  .panel-halftone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: #000;
+    background-image:
+      radial-gradient(circle closest-side, #fff 10%, #dcdcdc 25%, #646464 50%, #000 100%),
+      linear-gradient(#969696, #969696);
+    background-size: var(--halftone-cell) var(--halftone-cell), 100% 100%;
+    background-blend-mode: multiply, normal;
+    filter: contrast(var(--halftone-contrast)) invert(1);
+  }
+
+  .panel-halftone::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: color-mix(in oklab, var(--panel-accent, var(--accent)) 48%, #0c0a06);
+    mix-blend-mode: multiply;
+    transition: background 0.25s ease;
+  }
+
+  .panel:hover .panel-halftone::after {
+    background: color-mix(in oklab, var(--panel-accent, var(--accent)) 52%, var(--bg-deep));
+  }
+
+  /* Sidebar */
+  .sidebar {
+    padding-block: var(--header-clearance) 5rem;
+    padding-inline: 0;
+    block-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    transition: visibility 0.5s;
+    transition-behavior: allow-discrete;
+  }
+
+  .sidebar-inner {
+    flex: 1 1 auto;
+    inline-size: calc(288px - 1.5rem);
+    margin-inline: 0.75rem;
+    contain: layout style;
+    transform: translateZ(0);
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+    padding: 1rem;
+    min-block-size: 0;
+    background-color: color-mix(in oklab, var(--mocha-white) 8%, color-mix(in oklab, var(--bg-deep) 58%, transparent));
+    -webkit-backdrop-filter: var(--glass-blur-sm);
+    backdrop-filter: var(--glass-blur-sm);
+    box-shadow:
+      0 8px 32px rgba(0, 0, 0, 0.52),
+      inset 0 1px 0 var(--glass-highlight),
+      inset 0 0 0 1px var(--glass-rim);
+  }
+
+  .sidebar-inner > .panel-halftone {
+    display: none;
+  }
+
+
+  .sidebar-inner > :not(.panel-halftone) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .sidebar-top {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .sidebar :is(.btn-primary, .btn-secondary) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .sidebar-section {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .conversations-section {
+    flex: 1 1 0;
+    min-block-size: 0;
+  }
+
+  .conversations-section .sidebar-heading {
+    flex-shrink: 0;
+  }
+
+  .sidebar-heading {
+    margin-block-end: 0.5rem;
+    padding: 0 0.45rem 0.35rem;
+    border-block-end: 1px solid color-mix(in oklab, var(--glass-rim) 70%, transparent);
+    color: var(--muted);
+    font-family: var(--font-heading);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-align: center;
+  }
+
+  .conversations-list {
+    flex: 1 1 0;
+    min-block-size: 0;
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+  }
+
+  .conversations-list:empty {
+    display: none;
+  }
+
+  .conversation-item {
+    --btn-x: -9999px;
+    --btn-y: -9999px;
+    --panel-accent: var(--mocha-white);
+    --panel-accent-hover: var(--accent);
+    --ripple-tint: var(--accent-obsidian);
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.35rem;
+    min-inline-size: 0;
+    border-radius: var(--radius-pill);
+    background: color-mix(in oklab, var(--mocha-white) 5%, color-mix(in oklab, var(--bg-deep) 42%, transparent));
+    box-shadow:
+      0 3px 10px rgba(0, 0, 0, 0.26),
+      inset 0 1px 0 color-mix(in oklab, var(--glass-highlight) 40%, transparent);
+    color: var(--secondary);
+    transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, transform 0.14s ease;
+  }
+
+  .conversation-item > :not(.btn-halftone, .btn-ripple) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .conversation-item:has(:where(.conversation-btn.active, .conversation-btn[aria-current="true"])) {
+    background:
+      linear-gradient(
+        90deg var(--in-oklab),
+        color-mix(in oklab, var(--accent-dark) 18%, transparent) 0%,
+        color-mix(in oklab, var(--accent-dark) 5%, transparent) 50%,
+        transparent 100%
+      ),
+      color-mix(in oklab, var(--mocha-white) 10%, color-mix(in oklab, var(--bg-deep) 50%, transparent));
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 color-mix(in oklab, var(--glass-highlight) 65%, transparent);
+    color: var(--primary);
+  }
+
+  .conversation-item:is(:hover:not(.is-hover-suppressed), .is-rippling, :active, :has(.conv-del-btn:hover, .conv-del-btn:focus-visible)) {
+    --panel-accent: var(--accent);
+    background:
+      linear-gradient(160deg var(--in-oklab), rgba(255, 255, 255, 0.16) 0%, transparent 52%),
+      color-mix(in oklab, var(--panel-accent-hover) 92%, var(--bg-panel));
+    box-shadow:
+      0 6px 18px rgba(0, 0, 0, 0.46),
+      inset 0 1px 0 color-mix(in oklab, white 30%, transparent);
+    color: var(--bg-deep);
+  }
+
+  .conversation-item:active {
+    transform: translateY(0.5px) scale(0.992);
+  }
+
+  .conversation-item:is(:hover:not(.is-hover-suppressed), :has(.conv-del-btn:focus-visible)) .btn-halftone {
+    visibility: visible;
+    opacity: 0.68;
+  }
+
+  .conversation-item.is-rippling .btn-halftone {
+    visibility: hidden;
+    opacity: 0;
+    transition: none;
+  }
+
+  .conversation-item.is-rippling .btn-ripple {
+    visibility: visible;
+    opacity: 0.44;
+    animation: ripple-wave var(--ripple-duration, 900ms) ease-out forwards;
+  }
+
+  .conversation-item:has(.conv-del-btn:hover, .conv-del-btn:focus-visible) {
+    --panel-accent: var(--miss);
+    --panel-accent-hover: var(--miss);
+    --ripple-tint: color-mix(in oklab, var(--miss) 16%, var(--bg-deep));
+  }
+
+  .conversation-btn {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    min-block-size: 32px;
+    padding: 0.35rem 0.45rem;
+    display: flex;
+    align-items: center;
+    gap: 0.1rem;
+    background: transparent;
+    border: none;
+    border-radius: inherit;
+    color: inherit;
+    font-family: inherit;
+    font-size: 0.88rem;
+    text-align: start;
+    cursor: pointer;
+    transition: opacity 0.18s ease, color 0.18s ease;
+  }
+
+  .conversation-item:has(.conv-del-btn:hover, .conv-del-btn:focus-visible) .conversation-btn {
+    opacity: 0;
+  }
+
+  .conv-del-btn,
+  .doc-del-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 30px;
+    min-block-size: 30px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 50%;
+    color: var(--muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.18s ease, opacity 0.18s ease;
+  }
+
+  .conversation-item:is(:hover:not(.is-hover-suppressed), .is-rippling, :active) .conv-del-btn {
+    color: var(--bg-deep);
+  }
+
+  .conversation-item:has(.conv-del-btn:hover, .conv-del-btn:focus-visible) .conv-del-btn {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: inherit;
+    color: var(--bg-deep);
+  }
+
+  .conversation-btn.active,
+  .conversation-btn[aria-current="true"] {
+    font-weight: 600;
+  }
+
+  .conversation-btn::before {
+    content: "";
+    flex-shrink: 0;
+    inline-size: 0.4rem;
+    block-size: 0.4rem;
+    margin-inline-end: 0.5rem;
+    border-radius: 50%;
+    background: transparent;
+    transition: background 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .conversation-btn:is(.active, [aria-current="true"])::before {
+    background: var(--accent-light);
+    box-shadow:
+      0 0 8px color-mix(in oklab, var(--accent) 65%, transparent),
+      0 0 3px color-mix(in oklab, var(--accent-light) 55%, transparent);
+  }
+
+  .conversation-item:is(:hover:not(.is-hover-suppressed), .is-rippling, :active) .conversation-btn:is(.active, [aria-current="true"])::before {
+    background: var(--bg-deep);
+    box-shadow: none;
+  }
+
+  .conversation-btn-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-inline-size: 0;
+    flex: 1;
+  }
+
+  .sidebar-empty {
+    margin-block: 0.25rem;
+    color: var(--secondary);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  .documents-section {
+    flex: 0 1 auto;
+    min-block-size: 0;
+    max-block-size: 42%;
+  }
+
+  .documents-section .sidebar-heading {
+    flex-shrink: 0;
+  }
+
+  .active-document {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+    font-size: 0.85rem;
+    pointer-events: auto;
+  }
+
+  .active-document[hidden] {
+    display: none;
+  }
+
+  .doc-badge {
+    --btn-x: -9999px;
+    --btn-y: -9999px;
+    --panel-accent: var(--mocha-white);
+    --panel-accent-hover: var(--miss);
+    --ripple-tint: color-mix(in oklab, var(--miss) 16%, var(--bg-deep));
+    position: relative;
+    overflow: hidden;
+    transform: translateZ(0);
+    isolation: isolate;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 38px;
+    padding: 0.45rem 0.65rem;
+    background: color-mix(in oklab, var(--mocha-white) 5%, color-mix(in oklab, var(--bg-deep) 42%, transparent));
+    box-shadow:
+      0 3px 10px rgba(0, 0, 0, 0.26),
+      inset 0 1px 0 color-mix(in oklab, var(--glass-highlight) 40%, transparent);
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    color: var(--secondary);
+    transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, transform 0.14s ease;
+  }
+
+  .doc-badge > :not(.btn-halftone, .btn-ripple) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .doc-badge:is(:hover:not(.is-hover-suppressed), :focus-within, .is-rippling, :active) {
+    background:
+      linear-gradient(160deg var(--in-oklab), rgba(255, 255, 255, 0.16) 0%, transparent 52%),
+      color-mix(in oklab, var(--panel-accent-hover) 92%, var(--bg-panel));
+    box-shadow:
+      0 6px 18px rgba(0, 0, 0, 0.46),
+      inset 0 1px 0 color-mix(in oklab, white 30%, transparent);
+    color: var(--bg-deep);
+  }
+
+  .doc-badge:active {
+    transform: translateY(0.5px) scale(0.992);
+  }
+
+  .doc-badge:hover:not(.is-hover-suppressed) .btn-halftone,
+  .doc-badge:focus-within .btn-halftone {
+    visibility: visible;
+    opacity: 0.68;
+  }
+
+  .doc-badge.is-rippling .btn-halftone {
+    visibility: hidden;
+    opacity: 0;
+    transition: none;
+  }
+
+  .doc-badge.is-rippling .btn-ripple {
+    visibility: visible;
+    opacity: 0.44;
+    animation: ripple-wave var(--ripple-duration, 900ms) ease-out forwards;
+  }
+
+  .doc-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-inline-size: 0;
+    flex: 1;
+    transition: opacity 0.18s ease;
+  }
+
+  .doc-badge:is(:hover:not(.is-hover-suppressed), :focus-within, .is-rippling, :active) .doc-name {
+    opacity: 0;
+  }
+
+  .doc-badge > .doc-badge-actions {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+
+  .doc-badge:is(:hover, :focus-within, .is-rippling, :active) .doc-badge-actions {
+    opacity: 1;
+  }
+
+  .doc-badge .doc-del-btn {
+    inline-size: 100%;
+    block-size: 100%;
+    background: transparent;
+    border: none;
+    border-radius: inherit;
+    color: var(--bg-deep);
+  }
+
+  /* Inverted 5px Halftone & Water-Ripple Buttons */
+  .btn-primary,
+  .btn-secondary {
+    --panel-accent: var(--mocha-white);
+    --panel-accent-hover: var(--accent);
+    --ripple-tint: var(--accent-obsidian);
+    position: relative;
+    overflow: hidden;
+    transform: translateZ(0);
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 40px;
+    padding: 0.55rem 1.35rem;
+    border: 1px solid color-mix(in oklab, var(--glass-rim) 115%, rgba(255, 255, 255, 0.04));
+    border-radius: var(--radius-pill);
+    background: color-mix(in oklab, var(--mocha-white) 10%, color-mix(in oklab, var(--bg-deep) 50%, transparent));
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 color-mix(in oklab, var(--glass-highlight) 65%, transparent);
+    -webkit-backdrop-filter: var(--glass-blur-sm);
+    backdrop-filter: var(--glass-blur-sm);
+    color: var(--mocha-white);
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+  }
+
+  .btn-secondary.btn-danger {
+    --panel-accent: var(--miss);
+    --panel-accent-hover: var(--miss);
+    --ripple-tint: color-mix(in oklab, var(--miss) 16%, var(--bg-deep));
+  }
+
+  .new-chat-btn {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    inline-size: auto;
+    min-block-size: 3rem;
+    padding-inline: 1.15rem;
+    border-color: color-mix(in oklab, var(--accent) 24%, var(--glass-rim));
+    background:
+      color-mix(in oklab, var(--mocha-white) 10%, color-mix(in oklab, var(--bg-deep) 50%, transparent));
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.38),
+      inset 0 1px 0 var(--glass-highlight);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color:  var(--mocha-white);
+  }
+
+  .new-chat-btn .glyph-icon {
+    color:  var(--mocha-white);
+  }
+
+  .new-chat-btn:not(:disabled):is(:hover:not(.is-hover-suppressed), :active, .is-rippling) .glyph-icon {
+    color: var(--bg-deep);
+  }
+
+  .new-chat-btn .btn-label {
+    white-space: nowrap;
+  }
+
+  .btn-label {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .glyph-icon {
+    display: block;
+    inline-size: 1.15em;
+    block-size: 1.15em;
+    flex-shrink: 0;
+  }
+
+  :is(.sidebar-toggle, .attach-btn, .send-btn, .cancel-btn) .glyph-icon {
+    inline-size: 1.35rem;
+    block-size: 1.35rem;
+  }
+
+  .new-chat-btn .glyph-icon {
+    inline-size: 1.15rem;
+    block-size: 1.15rem;
+  }
+
+  :is(.msg-copy-btn, .conv-del-btn, .doc-del-btn) .glyph-icon {
+    inline-size: 1.05rem;
+    block-size: 1.05rem;
+  }
+
+  :is(.btn-halftone, .btn-ripple) {
+    --halftone-cell: 5px;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    isolation: isolate;
+    pointer-events: none;
+    z-index: 0;
+    visibility: hidden;
+    opacity: 0;
+    mix-blend-mode: multiply;
+    transition: opacity 0.2s ease;
+  }
+
+  :is(.btn-halftone, .btn-ripple)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: #000;
+    background-image:
+      radial-gradient(circle closest-side, #fff 0%, #dcdcdc 30%, #646464 64%, #000 92%),
+      radial-gradient(
+        circle 50px at var(--btn-x, -9999px) var(--btn-y, -9999px),
+        #fff 0%,
+        #dcdcdc 28%,
+        #b6b6b6 58%,
+        #969696 92%,
+        #969696 100%
+      );
+    background-size: var(--halftone-cell) var(--halftone-cell), 100% 100%;
+    background-blend-mode: multiply, normal;
+    filter: contrast(var(--halftone-contrast)) invert(1);
+  }
+
+  .btn-ripple::before {
+    background-image:
+      radial-gradient(circle closest-side, #fff 0%, #dcdcdc 30%, #646464 64%, #000 92%),
+      radial-gradient(
+        circle at var(--ripple-x, 50%) var(--ripple-y, 50%),
+        #969696 calc(var(--ripple-r) - var(--ripple-l) * 3.6),
+        #b0b0b0 calc(var(--ripple-r) - var(--ripple-l) * 3),
+        #6e6e6e calc(var(--ripple-r) - var(--ripple-l) * 2.5),
+        #c8c8c8 calc(var(--ripple-r) - var(--ripple-l) * 2),
+        #585858 calc(var(--ripple-r) - var(--ripple-l) * 1.5),
+        #e4e4e4 calc(var(--ripple-r) - var(--ripple-l)),
+        #444444 calc(var(--ripple-r) - var(--ripple-l) * 0.5),
+        #fff var(--ripple-r),
+        #b8b8b8 calc(var(--ripple-r) + var(--ripple-w) * 0.6),
+        #969696 calc(var(--ripple-r) + var(--ripple-w) * 1.35)
+      );
+  }
+
+  :is(.btn-halftone, .btn-ripple)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--ripple-tint, var(--accent-obsidian));
+    mix-blend-mode: screen;
+  }
+
+  :is(.btn-primary, .btn-secondary):not(:disabled):is(:hover:not(.is-hover-suppressed), :active, .is-rippling) {
+    background:
+      linear-gradient(160deg var(--in-oklab), rgba(255, 255, 255, 0.16) 0%, transparent 52%),
+      color-mix(in oklab, var(--panel-accent-hover) 92%, var(--bg-panel));
+    border-color: color-mix(in oklab, var(--panel-accent-hover) 68%, rgba(255, 255, 255, 0.28));
+    box-shadow:
+      0 6px 18px rgba(0, 0, 0, 0.46),
+      inset 0 1px 0 color-mix(in oklab, white 30%, transparent);
+    color: var(--bg-deep);
+  }
+
+  :is(.btn-primary, .btn-secondary):active:not(:disabled) {
+    transform: translateY(0.5px) scale(0.992);
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 var(--glass-highlight);
+  }
+
+  :is(.btn-primary, .btn-secondary):disabled {
+    opacity: 1;
+    cursor: not-allowed;
+    border: none;
+    background: color-mix(in oklab, var(--panel-accent) 2%, color-mix(in oklab, var(--bg-surface) 52%, transparent));
+    color: var(--dim);
+  }
+
+  :is(.btn-primary, .btn-secondary):disabled .btn-label {
+    opacity: 0.45;
+  }
+
+  :is(.btn-primary, .btn-secondary):not(:disabled):hover:not(.is-hover-suppressed) .btn-halftone {
+    visibility: visible;
+    opacity: 0.68;
+  }
+
+  :is(.btn-primary, .btn-secondary).is-rippling .btn-halftone {
+    visibility: hidden;
+    opacity: 0;
+    transition: none;
+  }
+
+  :is(.btn-primary, .btn-secondary).is-rippling .btn-ripple {
+    visibility: visible;
+    opacity: 0.44;
+    animation: ripple-wave var(--ripple-duration, 900ms) ease-out forwards;
+  }
+
+  :is(.attach-btn, .send-btn, .cancel-btn, .msg-copy-btn).is-rippling .btn-halftone {
+    transition: opacity 0.2s ease;
+  }
+
+  :is(.attach-btn, .send-btn, .cancel-btn, .msg-copy-btn).is-rippling .btn-ripple {
+    animation: ripple-wave-round var(--ripple-duration, 450ms) ease-out forwards;
+  }
+
+  @keyframes ripple-wave-round {
+    0% {
+      --ripple-r: 0px;
+      --ripple-w: 14px;
+      --ripple-l: 22px;
+      opacity: 0.48;
+    }
+    55% {
+      --ripple-r: 36px;
+      --ripple-w: 18px;
+      --ripple-l: 28px;
+      opacity: 0.36;
+    }
+    100% {
+      --ripple-r: 64px;
+      --ripple-w: 22px;
+      --ripple-l: 34px;
+      opacity: 0;
+    }
+  }
+
+  @keyframes ripple-wave {
+    0% {
+      --ripple-r: 0px;
+      --ripple-w: 35px;
+      --ripple-l: 60px;
+      opacity: 0.44;
+    }
+    15% {
+      --ripple-r: 95px;
+      --ripple-w: 50px;
+      --ripple-l: 80px;
+      opacity: 0.42;
+    }
+    35% {
+      --ripple-r: 175px;
+      --ripple-w: 65px;
+      --ripple-l: 105px;
+      opacity: 0.38;
+    }
+    60% {
+      --ripple-r: 245px;
+      --ripple-w: 85px;
+      --ripple-l: 135px;
+      opacity: 0.30;
+    }
+    82% {
+      --ripple-r: 295px;
+      --ripple-w: 100px;
+      --ripple-l: 155px;
+      opacity: 0.16;
+    }
+    100% {
+      --ripple-r: 325px;
+      --ripple-w: 110px;
+      --ripple-l: 170px;
+      opacity: 0;
+    }
+  }
+
+  /* Main Chat Shell */
+  .chat-shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  /* 6-Layer Cumulative Progressive Header Blur (Full Viewport Width) */
+  .chat-header {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: 40;
+    overflow: visible;
+    padding: 0.5rem 1rem;
+  }
+
+  .chat-header::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 -32px 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom var(--in-oklab),
+      color-mix(in oklab, var(--bg-deep) 62%, transparent) 0%,
+      color-mix(in oklab, var(--bg-deep) 44%, transparent) 32%,
+      color-mix(in oklab, var(--bg-deep) 24%, transparent) 60%,
+      color-mix(in oklab, var(--bg-deep) 8%, transparent) 84%,
+      color-mix(in oklab, var(--bg-deep) 0%, transparent) 100%
+    );
+  }
+
+  .header-blur {
+    position: absolute;
+    inset: 0 0 -32px 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .header-blur > span {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .header-blur > span:nth-child(1) {
+    -webkit-backdrop-filter: blur(1px);
+    backdrop-filter: blur(1px);
+    mask-image: linear-gradient(to top, transparent 0%, black 30%);
+  }
+
+  .header-blur > span:nth-child(2) {
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    mask-image: linear-gradient(to top, transparent 15%, black 45%);
+  }
+
+  .header-blur > span:nth-child(3) {
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    mask-image: linear-gradient(to top, transparent 30%, black 60%);
+  }
+
+  .header-blur > span:nth-child(4) {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    mask-image: linear-gradient(to top, transparent 45%, black 75%);
+  }
+
+  .header-blur > span:nth-child(5) {
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    mask-image: linear-gradient(to top, transparent 60%, black 88%);
+  }
+
+  .header-blur > span:nth-child(6) {
+    -webkit-backdrop-filter: blur(32px);
+    backdrop-filter: blur(32px);
+    mask-image: linear-gradient(to top, transparent 72%, black 100%);
+  }
+
+  .header-content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.1rem;
+    min-inline-size: 0;
+    flex: 1 1 auto;
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: var(--mocha-white);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.18s ease, transform 0.14s ease;
+  }
+
+  .sidebar-toggle:focus-visible {
+    background: transparent;
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .sidebar-toggle:hover:not(:disabled) {
+    background: transparent;
+    color: var(--accent);
+  }
+
+  .sidebar-toggle:active:not(:disabled) {
+    background: transparent;
+    color: var(--accent-dark);
+    transform: scale(0.92);
+  }
+
+  .sidebar-toggle:disabled {
+    background: transparent;
+    color: var(--dim);
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .sidebar-toggle .glyph-icon {
+    inline-size: 1.15rem;
+    block-size: 1.15rem;
+  }
+
+  .sidebar-toggle-chevron {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sidebar-toggle[aria-expanded="false"] .sidebar-toggle-chevron {
+    transform: rotate(180deg);
+  }
+
+  .chat-header-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.85rem;
+    min-inline-size: 0;
+    flex: 1;
+  }
+
+  .chat-header h1 {
+    color: var(--secondary);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Chat Main */
+  .chat-main {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    min-inline-size: 0;
+    inline-size: 100%;
+    padding: 0.5rem;
+  }
+
+  .messages-list {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+    padding-inline: 2rem;
+    padding-block: var(--header-clearance) 8rem;
+    transition: padding-inline-start 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .empty-state {
+    margin: auto;
+    max-inline-size: 480px;
+    inline-size: 100%;
+  }
+
+  .empty-state-inner {
+    text-align: center;
+    padding: 2rem 1.5rem;
+    background: transparent;
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  .empty-state-inner > .panel-halftone {
+    display: none;
+  }
+
+  .empty-state-inner > :not(.panel-halftone) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .empty-state-icon {
+    display: block;
+    inline-size: clamp(3.5rem, 3rem + 2vw, 4.5rem);
+    block-size: auto;
+    margin-inline: auto;
+    margin-block-end: 1rem;
+    object-fit: contain;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .empty-state-title {
+    margin-block-end: 0.5rem;
+    color: var(--accent);
+    font-family: var(--font-display);
+    font-size: 1.45rem;
+    font-weight: 700;
+  }
+
+  .empty-state-subtitle {
+    color: var(--secondary);
+    font-size: 0.95rem;
+  }
+
+  /* Message Bubbles */
+  .message-row {
+    display: flex;
+    inline-size: 100%;
+  }
+
+  .message-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    max-inline-size: 80%;
+    min-inline-size: 0;
+  }
+
+  .msg-copy-btn {
+    align-self: flex-end;
+    min-inline-size: 32px;
+    min-block-size: 32px;
+    inline-size: 32px;
+    block-size: 32px;
+    padding: 0;
+    border-radius: 50%;
+    flex-shrink: 0;
+    opacity: 0;
+    transform: scale(0.85);
+    pointer-events: none;
+    transition:
+      opacity 0.16s ease,
+      transform 0.16s ease,
+      color 0.18s ease,
+      background 0.18s ease,
+      border-color 0.18s ease,
+      box-shadow 0.18s ease;
+  }
+
+  .message-group:is(:hover, :focus-within) .msg-copy-btn,
+  .msg-copy-btn.is-copied {
+    opacity: 1;
+    transform: scale(1);
+    pointer-events: auto;
+  }
+
+  .msg-copy-btn.is-copied {
+    --panel-accent: var(--color-g);
+    --panel-accent-hover: var(--color-g);
+    --ripple-tint: color-mix(in oklab, var(--color-g) 16%, var(--bg-deep));
+    color: var(--color-g);
+  }
+
+  @media (hover: none) {
+    .msg-copy-btn {
+      opacity: 0.72;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+  }
+
+  .message-row.user {
+    justify-content: flex-end;
+  }
+
+  .message-row.assistant {
+    justify-content: flex-start;
+  }
+
+  .message-bubble {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 0.75rem 1.05rem;
+    border-radius: var(--radius-bubble);
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+    font-size: 0.95rem;
+  }
+
+  .message-row.user .message-group {
+    max-inline-size: 100%;
+  }
+
+  .message-row.user .message-bubble {
+    padding: 0.55rem 1.05rem;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    background-color: transparent;
+    background-image:
+      linear-gradient(
+        160deg var(--in-oklab),
+        color-mix(in oklab, var(--accent) 30%, color-mix(in oklab, var(--bg-deep) 100%, transparent)) 0%,
+        color-mix(in oklab, var(--accent) 30%, color-mix(in oklab, var(--bg-deep) 100%, transparent)) 100%
+      );
+    -webkit-backdrop-filter: var(--glass-blur-sm);
+    backdrop-filter: var(--glass-blur-sm);
+    color: var(--mocha-white);
+    font-weight: 500;
+    white-space: pre-wrap;
+    box-shadow:
+      0 4px 18px rgba(0, 0, 0, 0.36),
+      inset 0 1px 0 var(--glass-highlight);
+  }
+
+  .message-row.assistant .message-bubble {
+    background-color: transparent;
+    background-image:
+      linear-gradient(160deg var(--in-oklab), var(--glass-sheen) 0%, transparent 45%),
+      linear-gradient(
+        180deg var(--in-oklab),
+        color-mix(in oklab, var(--panel-surface) 48%, transparent) 0%,
+        color-mix(in oklab, var(--panel-bg) 42%, transparent) 100%
+      );
+    -webkit-backdrop-filter: var(--glass-blur-sm);
+    backdrop-filter: var(--glass-blur-sm);
+    box-shadow:
+      0 4px 18px rgba(0, 0, 0, 0.36),
+      inset 0 1px 0 var(--glass-highlight),
+      inset 0 0 0 1px var(--glass-rim);
+    color: var(--primary);
+  }
+
+  .message-row.assistant .message-bubble strong {
+    color: var(--mocha-white);
+    font-weight: 600;
+  }
+
+  .message-bubble .md-heading {
+    margin: 0.85rem 0 0.4rem;
+    font-family: var(--font-heading);
+    color: var(--accent-light);
+    line-height: 1.3;
+  }
+
+  .message-bubble .md-heading:first-child {
+    margin-block-start: 0;
+  }
+
+  .message-bubble h1.md-heading { font-size: 1.18rem; color: var(--mocha-white); }
+  .message-bubble h2.md-heading { font-size: 1.08rem; color: var(--accent-light); }
+  .message-bubble h3.md-heading { font-size: 0.98rem; color: var(--accent); }
+
+  .message-bubble p {
+    margin: 0 0 0.6rem;
+  }
+
+  .message-bubble p:last-child,
+  .message-bubble ul:last-child,
+  .message-bubble ol:last-child,
+  .message-bubble blockquote:last-child,
+  .message-bubble .code-block:last-child,
+  .message-bubble .md-table:last-child {
+    margin-block-end: 0;
+  }
+
+  .message-bubble ul,
+  .message-bubble ol {
+    margin: 0.35rem 0 0.6rem;
+    padding-inline-start: 1.35rem;
+  }
+
+  .message-bubble li::marker {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .message-bubble blockquote {
+    margin: 0.5rem 0;
+    padding: 0.45rem 0.85rem;
+    border-inline-start: 2px solid var(--accent);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: color-mix(in oklab, var(--accent) 8%, transparent);
+    color: var(--secondary);
+  }
+
+  .message-bubble .md-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    margin: 0.6rem 0;
+    font-size: 0.86rem;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px var(--glass-rim);
+  }
+
+  .message-bubble .md-table thead {
+    background: color-mix(in oklab, var(--accent) 12%, color-mix(in oklab, var(--bg-deep) 68%, transparent));
+    border-block-end: 1px solid var(--glass-rim);
+  }
+
+  .message-bubble .md-table th {
+    color: var(--accent-light);
+    font-family: var(--font-heading);
+    font-weight: 600;
+    text-align: start;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    padding: 0.48rem 0.7rem;
+  }
+
+  .message-bubble .md-table td {
+    padding: 0.42rem 0.7rem;
+    background: color-mix(in oklab, var(--bg-deep) 58%, transparent);
+    border-block-start: 1px solid var(--glass-rim);
+    transition: background-color 0.14s ease;
+  }
+
+  .message-bubble .md-table tbody tr:nth-child(even) td {
+    background: color-mix(in oklab, var(--bg-surface-elevated) 28%, color-mix(in oklab, var(--bg-deep) 56%, transparent));
+  }
+
+  .message-bubble .md-table tbody tr:hover td {
+    background: color-mix(in oklab, var(--accent) 8%, color-mix(in oklab, var(--bg-deep) 56%, transparent));
+  }
+
+  .message-bubble .code-block {
+    margin: 0.6rem 0;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: color-mix(in oklab, var(--bg-deep) 74%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, var(--glass-highlight) 55%, transparent),
+      inset 0 0 0 1px var(--glass-rim);
+  }
+
+  .message-bubble .code-block-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.35rem 0.7rem;
+    background: var(--panel-header-bg);
+    border-block-end: 1px solid var(--glass-rim);
+  }
+
+  .message-bubble .code-lang {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+  }
+
+  .message-bubble .code-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.2rem;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+
+  .message-bubble .code-copy-btn:hover {
+    color: var(--mocha-white);
+  }
+
+  .message-bubble .code-copy-btn.is-copied {
+    color: var(--color-g);
+  }
+
+  .message-bubble pre {
+    margin: 0;
+    padding: 0.75rem 0.95rem;
+    background: transparent;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+
+  .message-bubble code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    color: var(--mocha-teal);
+    background-color: color-mix(in oklab, var(--accent) 14%, transparent);
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+  }
+
+  .message-bubble pre code {
+    background: transparent;
+    color: var(--primary);
+    padding: 0;
+    font-size: inherit;
+  }
+
+  .tok-kw { color: var(--mocha-mauve); }
+  .tok-str { color: var(--mocha-teal); }
+  .tok-num { color: var(--color-o); }
+  .tok-cmt { color: var(--muted); font-style: italic; }
+
+  .message-bubble a {
+    color: var(--mocha-sapphire);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  /* Tool Status Indicator (Frosty Dots Telemetry Badge) */
+  .tool-status {
+    --panel-accent: var(--accent);
+    position: relative;
+    overflow: hidden;
+    transform: translateZ(0);
+    isolation: isolate;
+    display: inline-flex;
+    align-items: safe center;
+    gap: 0.55rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-block-size: 2.15rem;
+    margin-block: 0.25rem;
+    padding: 0.4rem 1.05rem;
+    background: color-mix(in oklab, var(--accent) 9%, color-mix(in oklab, var(--bg-surface) 44%, transparent));
+    border: none;
+    border-radius: var(--radius-pill);
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.28),
+      inset 0 1px 0 var(--glass-highlight);
+    -webkit-backdrop-filter: var(--glass-blur-sm);
+    backdrop-filter: var(--glass-blur-sm);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    pointer-events: auto;
+  }
+
+  .tool-status > .panel-halftone {
+    border-radius: inherit;
+    opacity: 0.28;
+  }
+
+  .tool-status > :not(.panel-halftone) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .tool-spinner {
+    inline-size: 12px;
+    block-size: 12px;
+    border: 2px solid color-mix(in oklab, var(--accent) 28%, transparent);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* HITL Approval Banner */
+  .approval-banner {
+    --panel-accent: var(--mocha-white);
+    --panel-accent-hover: var(--accent);
+    --panel-bg: var(--bg-panel);
+    --panel-surface: var(--bg-surface);
+    margin-block: 0.25rem;
+    pointer-events: auto;
+  }
+
+  .approval-banner .panel-halftone {
+    display: none;
+  }
+
+  .approval-banner,
+  .approval-banner .panel-inner {
+    border-radius: 2rem;
+  }
+
+  .approval-banner .approve-btn {
+    --panel-accent: var(--mocha-white);
+    --panel-accent-hover: var(--accent);
+    --ripple-tint: var(--accent-obsidian);
+  }
+
+  .approval-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-inline-size: 0;
+  }
+
+  .approval-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    padding: 0.95rem 1.15rem;
+  }
+
+  .approval-inner > :not(.panel-halftone) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .approval-heading {
+    margin-block-end: 0.2rem;
+    color: var(--accent);
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  .approval-tools-text {
+    color: var(--secondary);
+    font-size: 0.88rem;
+  }
+
+  .approval-actions {
+    display: flex;
+    gap: 0.6rem;
+    flex-shrink: 0;
+  }
+
+  /* Status Banner (1:1 Aventar Stepper Bar) */
+  .status-banner {
+    --panel-accent: var(--mocha-white);
+    --panel-bg: color-mix(in oklab, var(--bg-panel) 98.5%, var(--panel-accent));
+    --panel-surface: color-mix(in oklab, var(--bg-surface) 97%, var(--panel-accent));
+
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    align-self: flex-start;
+    inline-size: fit-content;
+    min-inline-size: min(100%, clamp(22rem, 32%, 34rem));
+    max-inline-size: 100%;
+    margin-block: 0.25rem;
+    border-radius: var(--radius-pill);
+    border: none;
+    background-color: transparent;
+    background-image:
+      linear-gradient(160deg var(--in-oklab), var(--glass-sheen) 0%, transparent 45%),
+      radial-gradient(
+        ellipse 68% 62% at 0% 0% var(--in-oklab),
+        color-mix(in oklab, var(--panel-surface) 42%, transparent) 0%,
+        color-mix(in oklab, var(--panel-bg) 34%, transparent) 64%,
+        transparent 92%
+      ),
+      linear-gradient(
+        180deg var(--in-oklab),
+        color-mix(in oklab, var(--panel-bg) 38%, transparent) 0%,
+        color-mix(in oklab, var(--panel-bg) 32%, transparent) 100%
+      );
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow:
+      0 10px 32px rgba(0, 0, 0, 0.55),
+      inset 0 1px 0 var(--glass-highlight),
+      inset 0 0 0 1px var(--glass-rim);
+    pointer-events: auto;
+  }
+
+  .status-banner--success {
+    --panel-accent: var(--mocha-white);
+  }
+
+  .status-banner--error {
+    --panel-accent: var(--accent-light);
+  }
+
+  .status-banner > .panel-halftone {
+    border-radius: inherit;
+    opacity: 0.22;
+  }
+
+  .status-header {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 1rem;
+    padding: 0.65rem 1rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+  }
+
+  .status-active-node {
+    color: var(--panel-accent);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-inline-size: 0;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .status-banner-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-inline-size: 0;
+  }
+
+  .status-active-node .tool-spinner {
+    border-color: color-mix(in oklab, var(--panel-accent) 28%, transparent);
+    border-top-color: var(--panel-accent);
+  }
+
+  .status-clock {
+    color: color-mix(in oklab, var(--mocha-white) 78%, transparent);
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-inline-start: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .status-timer {
+    color: var(--panel-accent);
+    font-weight: 700;
+  }
+
+  progress.status-progress {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    appearance: none;
+    border: 0 solid;
+    overflow: clip;
+    container-type: inline-size;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: inherit;
+    background: transparent;
+    pointer-events: none;
+    mask-image: radial-gradient(circle closest-side, #000 0%, #000 42%, transparent 72%);
+    mask-size: var(--halftone-cell) var(--halftone-cell);
+    mask-repeat: repeat;
+    --progress-bar-indeterminate-size: 68%;
+    --progress-bar-indeterminate-animation-duration: 1.3s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    progress.status-progress {
+      --progress-bar-indeterminate-animation-duration: 10s;
+    }
+  }
+
+  progress.status-progress:dir(rtl) {
+    --progress-bar-indeterminate-animation: progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear reverse;
+  }
+
+  progress.status-progress:indeterminate {
+    --progress-bar-animation: var(
+      --progress-bar-indeterminate-animation,
+      progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear
+    );
+  }
+
+  progress.status-progress::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  progress.status-progress::-webkit-progress-value {
+    background: linear-gradient(90deg var(--in-oklab), transparent, color-mix(in oklab, var(--accent) 44%, transparent), transparent);
+    animation: var(--progress-bar-animation, revert-rule);
+  }
+
+  progress.status-progress::-moz-progress-bar {
+    background: linear-gradient(90deg var(--in-oklab), transparent, color-mix(in oklab, var(--accent) 44%, transparent), transparent);
+    animation: var(--progress-bar-animation, revert-rule);
+  }
+
+  @keyframes progress-bar-indeterminate {
+    from, to {
+      inline-size: var(--progress-bar-indeterminate-size);
+      margin-inline-end: auto;
+    }
+    from {
+      translate: -100%;
+    }
+    to {
+      translate: 100cqi;
+    }
+  }
+
+  /* Chat Composer (1:1 Aventar Floating Query Input) */
+  .chat-composer-wrap {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-inline-size: 0;
+    inline-size: 100%;
+    padding: 0 1.25rem 1.15rem;
+    pointer-events: none;
+  }
+
+  .chat-composer {
+    --panel-accent: var(--mocha-white);
+    --panel-accent-hover: var(--mocha-white);
+    --panel-bg: color-mix(in oklab, var(--bg-panel) 96%, var(--mocha-white));
+    --panel-surface: color-mix(in oklab, var(--bg-surface) 94%, var(--mocha-white));
+    --panel-surface-elevated: color-mix(in oklab, var(--bg-surface-elevated) 90%, var(--mocha-white));
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    pointer-events: auto;
+  }
+
+  .chat-composer .chat-input-wrap {
+    --panel-accent: var(--mocha-white);
+    --panel-accent-hover: var(--mocha-white);
+    --panel-bg: color-mix(in oklab, var(--bg-panel) 98.5%, var(--panel-accent));
+    --panel-surface: color-mix(in oklab, var(--bg-surface) 97%, var(--panel-accent));
+  }
+
+  .chat-composer-col {
+    container: composer-col / inline-size;
+    flex: 1 1 0;
+    min-inline-size: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .chat-input-wrap {
+    --btn-x: -9999px;
+    --btn-y: -9999px;
+    position: relative;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 3rem;
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 0.35rem;
+    padding-inline-end: 0.45rem;
+    overflow: hidden;
+    transform: translateZ(0);
+    border: 1px solid color-mix(in oklab, var(--glass-rim) 115%, rgba(255, 255, 255, 0.04));
+    border-radius: 1.5rem;
+    background: color-mix(in oklab, var(--mocha-white) 10%, color-mix(in oklab, var(--bg-deep) 50%, transparent));
+    -webkit-backdrop-filter: var(--glass-blur-sm);
+    backdrop-filter: var(--glass-blur-sm);
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 color-mix(in oklab, var(--glass-highlight) 65%, transparent);
+    transition: background 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .chat-input-wrap > .panel-halftone {
+    display: none;
+  }
+
+  .chat-input-wrap > :not(.panel-halftone, .btn-halftone, .btn-ripple) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .chat-input-wrap:has(.chat-textarea:focus-visible) {
+    outline: none;
+  }
+
+  .chat-textarea {
+    display: block;
+    field-sizing: content;
+    flex: 1 1 0;
+    min-inline-size: 0;
+    inline-size: auto;
+    block-size: auto;
+    min-block-size: 2.5rem;
+    max-block-size: 10lh;
+    background: transparent;
+    border: none;
+    border-radius: inherit;
+    color: var(--primary);
+    padding: 0.72rem 0.35rem 0.72rem 1.25rem;
+    font-family: var(--font-body);
+    font-size: 0.95rem;
+    resize: none;
+    overflow-x: hidden;
+    outline: none;
+    transition: color 0.18s ease;
+    line-height: 1.5;
+  }
+
+  .chat-input-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-inline-size: 0;
+  }
+
+  .chat-input-header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: safe center;
+    gap: 0.5rem;
+    min-inline-size: 0;
+  }
+
+  .chat-input-header-row .tool-status {
+    margin-block: 0;
+  }
+
+  .chat-input-header-row .status-banner {
+    align-self: center;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    margin-block: 0;
+    border-radius: var(--radius-pill);
+  }
+
+  .chat-input-header-row .status-header {
+    padding: 0.42rem 0.85rem;
+  }
+
+  .model-toggle-pill {
+    flex-shrink: 0;
+    align-self: flex-end;
+    margin-inline-start: 0;
+    margin-block: 0.42rem;
+    --btn-x: -9999px;
+    --btn-y: -9999px;
+    --panel-accent: var(--accent);
+    --panel-accent-hover: var(--accent);
+    --ripple-tint: var(--accent-obsidian);
+    position: relative;
+    overflow: clip;
+    transform: translateZ(0);
+    isolation: isolate;
+    display: inline-flex;
+    align-items: safe center;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    min-inline-size: 24px;
+    min-block-size: 2.15rem;
+    padding-block: 0.4rem;
+    padding-inline: clamp(0.75rem, 1.8cqi, 0.95rem);
+    border: 1px solid color-mix(in oklab, var(--glass-rim) 125%, rgba(255, 255, 255, 0.05));
+    border-radius: var(--radius-pill);
+    background: color-mix(in oklab, var(--mocha-white) 10%, color-mix(in oklab, var(--bg-deep) 50%, transparent));
+    box-shadow:
+      0 4px 14px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 color-mix(in oklab, var(--glass-highlight) 65%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: var(--secondary);
+    font-family: var(--font-mono);
+    font-size: clamp(0.78rem, 1.5cqi, 0.82rem);
+    font-weight: 500;
+    letter-spacing: 0.015em;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+  }
+
+  @container composer-col (inline-size < 20rem) {
+    .model-toggle-pill {
+      padding-inline: 0.55rem;
+      gap: 0.3rem;
+    }
+
+    .model-toggle-pill .btn-label {
+      gap: 0.28rem;
+    }
+  }
+
+  .model-toggle-pill .btn-label {
+    gap: 0.38rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .model-toggle-glyph {
+    inline-size: 1rem;
+    block-size: 1rem;
+    flex-shrink: 0;
+  }
+
+  .model-glyph-gemini {
+    color: #3186ff;
+  }
+
+  .model-glyph-ollama {
+    color: #ffffff;
+  }
+
+  .model-glyph-mixed {
+    color: #ffffff;
+  }
+
+  .model-toggle-pill[data-mode="online"] :is(.model-glyph-ollama, .model-glyph-mixed),
+  .model-toggle-pill[data-mode="local"] :is(.model-glyph-gemini, .model-glyph-mixed),
+  .model-toggle-pill[data-mode="mixed"] :is(.model-glyph-gemini, .model-glyph-ollama) {
+    display: none;
+  }
+
+  .model-toggle-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-inline-size: 0;
+    color: var(--secondary);
+  }
+
+  .model-toggle-icon {
+    inline-size: 0.9rem;
+    block-size: 0.9rem;
+    color: var(--muted);
+    flex-shrink: 0;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .model-toggle-pill[aria-expanded="true"] .model-toggle-icon {
+    transform: rotate(180deg);
+  }
+
+  @media (pointer: coarse) {
+    .model-toggle-pill,
+    .model-node-trigger,
+    .model-option {
+      min-block-size: 44px;
+    }
+  }
+
+  .model-toggle-pill:not(:disabled):is(:hover:not(.is-hover-suppressed), :active, .is-rippling) {
+    background:
+      linear-gradient(160deg var(--in-oklab), rgba(255, 255, 255, 0.16) 0%, transparent 52%),
+      color-mix(in oklab, var(--panel-accent-hover) 92%, var(--bg-panel));
+    border-color: color-mix(in oklab, var(--panel-accent-hover) 68%, rgba(255, 255, 255, 0.28));
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.4),
+      inset 0 1px 0 color-mix(in oklab, white 30%, transparent);
+    color: var(--bg-deep);
+  }
+
+  .model-toggle-pill:not(:disabled):is(:hover:not(.is-hover-suppressed), :active, .is-rippling) :is(.model-toggle-glyph, .model-toggle-name, .model-toggle-icon) {
+    color: var(--bg-deep);
+  }
+
+  .model-toggle-pill:not(:disabled):is(:hover:not(.is-hover-suppressed), :active, .is-rippling) .gemini-glyph-base {
+    fill: currentColor;
+  }
+
+  .model-toggle-pill:not(:disabled):is(:hover:not(.is-hover-suppressed), :active, .is-rippling) .gemini-glyph-mesh {
+    opacity: 0;
+  }
+
+  .model-toggle-pill:active:not(:disabled) {
+    transform: translateY(0.5px) scale(0.99);
+  }
+
+  .model-toggle-pill:disabled {
+    cursor: not-allowed;
+    background: color-mix(in oklab, var(--panel-accent) 6%, color-mix(in oklab, var(--bg-deep) 72%, transparent));
+  }
+
+  .model-toggle-pill:disabled .btn-label {
+    opacity: 0.52;
+  }
+
+  .model-toggle-pill:not(:disabled):hover:not(.is-hover-suppressed) .btn-halftone {
+    visibility: visible;
+    opacity: 0.68;
+  }
+
+  .model-toggle-pill.is-rippling .btn-halftone {
+    visibility: hidden;
+    opacity: 0;
+    transition: none;
+  }
+
+  .model-toggle-pill.is-rippling .btn-ripple {
+    visibility: visible;
+    opacity: 0.44;
+    animation: ripple-wave var(--ripple-duration, 900ms) ease-out forwards;
+  }
+
+  /* MWG 2-Panel Cascading Model Menu (P1: Nodes, P2: Models) */
+  :is([popover].model-menu, [popover].model-submenu) {
+    overflow: visible;
+    isolation: isolate;
+    display: none;
+    flex-direction: column;
+    inline-size: max-content;
+    min-inline-size: 9.75rem;
+    max-inline-size: calc(100vw - 2rem);
+    padding: 0.3rem;
+    border: 1px solid color-mix(in oklab, var(--glass-rim) 115%, rgba(255, 255, 255, 0.04));
+    border-radius: 0.95rem;
+    background: color-mix(in oklab, var(--mocha-white) 10%, color-mix(in oklab, var(--bg-deep) 50%, transparent));
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow:
+      0 8px 32px rgba(0, 0, 0, 0.52),
+      inset 0 1px 0 color-mix(in oklab, var(--glass-highlight) 65%, transparent);
+    color: var(--primary);
+  }
+
+  :is([popover].model-menu, [popover].model-submenu):is(:popover-open, .\:popover-open):where(:not([data-closing])) {
+    display: flex;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :is([popover].model-menu, [popover].model-submenu) {
+      opacity: 0;
+      transition-property: opacity, translate, display, overlay;
+      transition-duration: 0.14s;
+      transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      transition-behavior: allow-discrete;
+    }
+
+    @supports selector(:popover-open) {
+      :is([popover].model-menu, [popover].model-submenu) {
+        translate: 0 0.25rem;
+      }
+
+      [focusgroup~="menu"] > [popover].model-submenu {
+        translate: -0.25rem 0;
+      }
+    }
+
+    :is([popover].model-menu, [popover].model-submenu):is(:popover-open, .\:popover-open):where(:not([data-closing])) {
+      opacity: 1;
+      translate: 0 0;
+      transition-duration: 0.1s;
+    }
+
+    @starting-style {
+      :is([popover].model-menu, [popover].model-submenu):is(:popover-open, .\:popover-open):where(:not([data-closing])) {
+        opacity: 0;
+        translate: 0 0.25rem;
+      }
+
+      [focusgroup~="menu"] > [popover].model-submenu:is(:popover-open, .\:popover-open):where(:not([data-closing])) {
+        translate: -0.25rem 0;
+      }
+    }
+  }
+
+  @supports (position-area: block-end) {
+    [popover].model-menu {
+      inset: auto;
+      margin: 0;
+      margin-block-end: 0.9rem;
+      position-area: block-start span-inline-start;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
+
+    [focusgroup~="menu"] > [popover].model-submenu {
+      inset: auto;
+      margin: 0;
+      margin-inline-end: 0.95rem;
+      position-area: inline-start span-block-start;
+      position-try-fallbacks: flip-inline, flip-block, --below;
+    }
+
+    @position-try --below {
+      position-area: block-end span-inline-end;
+      margin-block-start: 0.25rem;
+      margin-inline-start: 1rem;
+      margin-inline-end: 0;
+      min-inline-size: 0;
+      max-inline-size: calc(100% - 1rem);
+    }
+  }
+
+  @supports not (position-area: block-end) {
+    :is([popover].model-menu, [popover].model-submenu) {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+    }
+  }
+
+  /* Safe-triangle pointer bridge between P1 (Nodes) and P2 (Models) */
+  [focusgroup~="menu"] > [popover].model-submenu[data-bridge]::before {
+    content: "";
+    position: absolute;
+    inset: -100dvh -100vw;
+    --bridge-slack: 5px;
+    --bridge-side: sign(var(--pointer-x));
+    --bridge-edge: calc(50% + var(--bridge-side) * (50% - 100vw));
+    --bridge-apex: calc(100vw + var(--pointer-x) + var(--bridge-side) * var(--bridge-slack));
+    clip-path: polygon(
+      var(--bridge-apex) calc(100dvh + var(--pointer-y) - var(--bridge-slack)),
+      var(--bridge-edge) 100dvh,
+      var(--bridge-edge) calc(100% - 100dvh),
+      var(--bridge-apex) calc(100dvh + var(--pointer-y) + var(--bridge-slack))
+    );
+  }
+
+  @supports not (width: calc(sign(1px) * 1px)) {
+    [focusgroup~="menu"] > [popover].model-submenu[data-bridge]::before {
+      --bridge-edge: clamp(100vw, 50% + var(--pointer-x) * 1e6, 100% - 100vw);
+      --bridge-apex: calc(100vw + var(--pointer-x) + clamp(-1 * var(--bridge-slack), var(--pointer-x) * 1e6, var(--bridge-slack)));
+    }
+  }
+
+  .model-menu-list {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
+  }
+
+  .model-menu-list > hr {
+    inline-size: 100%;
+    block-size: 1px;
+    margin-block: 0.2rem;
+    border: none;
+    background: color-mix(in oklab, var(--mocha-white) 12%, transparent);
+  }
+
+  [focusgroup~="menu"] {
+    --menu-icon-size: 0.95rem;
+  }
+
+  .model-node-trigger,
+  .model-option {
+    --btn-x: -9999px;
+    --btn-y: -9999px;
+    --panel-accent: var(--mocha-white);
+    --panel-accent-hover: var(--accent);
+    --ripple-tint: var(--accent-obsidian);
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 1.75rem;
+    padding: 0.26rem 0.58rem;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--secondary);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+    transition: box-shadow 0.14s ease, color 0.14s ease, transform 0.14s ease;
+  }
+
+  :is(.model-node-trigger, .model-option) > :not(.btn-halftone, .btn-ripple) {
+    position: relative;
+    z-index: 1;
+  }
+
+  [focusgroup~="menu"] .model-option::before {
+    content: "";
+    position: relative;
+    z-index: 1;
+    flex: none;
+    inline-size: var(--menu-icon-size);
+    text-align: center;
+    font-size: 0.72rem;
+    line-height: 1;
+  }
+
+  [focusgroup~="menu"] .model-option[aria-checked="true"]::before {
+    content: "✓";
+    color: var(--accent-light);
+  }
+
+  .model-node-trigger .hint {
+    margin-inline-start: auto;
+    padding-inline-start: 0.65rem;
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1;
+  }
+
+  .model-node-trigger:is(:hover:not(.is-hover-suppressed), :focus-visible, [aria-expanded="true"], :active, .is-rippling),
+  .model-option:is(:hover:not(.is-hover-suppressed), :focus-visible, :active, .is-rippling) {
+    background:
+      linear-gradient(160deg var(--in-oklab), rgba(255, 255, 255, 0.16) 0%, transparent 52%),
+      color-mix(in oklab, var(--panel-accent-hover) 92%, var(--bg-panel));
+    box-shadow:
+      0 6px 18px rgba(0, 0, 0, 0.46),
+      inset 0 1px 0 color-mix(in oklab, white 30%, transparent);
+    color: var(--bg-deep);
+    outline: none;
+  }
+
+  .model-node-trigger:is(:hover:not(.is-hover-suppressed), :focus-visible, [aria-expanded="true"], :active, .is-rippling) .hint,
+  [focusgroup~="menu"] .model-option:is(:hover:not(.is-hover-suppressed), :focus-visible, :active, .is-rippling)[aria-checked="true"]::before {
+    color: var(--bg-deep);
+  }
+
+  .model-option:is(:hover:not(.is-hover-suppressed), :focus-visible, :active, .is-rippling) .gemini-glyph-base {
+    fill: currentColor;
+  }
+
+  .model-option:is(:hover:not(.is-hover-suppressed), :focus-visible, :active, .is-rippling) .gemini-glyph-mesh {
+    opacity: 0;
+  }
+
+  :is(.model-node-trigger, .model-option):active {
+    transform: translateY(0.5px) scale(0.992);
+  }
+
+  :is(.model-node-trigger, .model-option):hover:not(.is-hover-suppressed) .btn-halftone,
+  .model-node-trigger[aria-expanded="true"]:not(.is-hover-suppressed) .btn-halftone {
+    visibility: visible;
+    opacity: 0.68;
+  }
+
+  :is(.model-node-trigger, .model-option).is-rippling .btn-halftone {
+    visibility: hidden;
+    opacity: 0;
+    transition: none;
+  }
+
+  :is(.model-node-trigger, .model-option).is-rippling .btn-ripple {
+    visibility: visible;
+    opacity: 0.44;
+    animation: ripple-wave var(--ripple-duration, 900ms) ease-out forwards;
+  }
+
+  .model-node-label,
+  .model-option-label {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    white-space: nowrap;
+  }
+
+  .chat-textarea::selection {
+    background: color-mix(in oklab, var(--accent) 38%, transparent);
+    color: var(--primary);
+  }
+
+  .chat-textarea::placeholder {
+    color: color-mix(in oklab, var(--panel-accent) 45%, var(--secondary));
+  }
+
+  .attach-btn,
+  .send-btn,
+  .cancel-btn {
+    flex-shrink: 0;
+    align-self: flex-end;
+    min-inline-size: 3rem;
+    min-block-size: 3rem;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .cancel-btn:not(:disabled) {
+    color: var(--miss);
+    border-color: color-mix(in oklab, var(--miss) 48%, var(--glass-rim));
+  }
+
+  .send-btn {
+    transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.14s ease;
+  }
+
+  .send-btn:not(:disabled) {
+    --panel-accent: var(--accent-dark);
+    --panel-accent-hover: var(--accent);
+    background:
+      linear-gradient(160deg var(--in-oklab), rgba(255, 255, 255, 0.14) 0%, transparent 50%),
+      color-mix(in oklab, var(--accent-dark) 92%, var(--bg-panel));
+    border-color: color-mix(in oklab, var(--accent-dark) 75%, white);
+    color: var(--bg-deep);
+  }
+
+  .send-btn:not(:disabled, .is-rippling) .btn-halftone {
+    visibility: visible;
+    opacity: 0.45;
+  }
+
+  .send-btn:not(:disabled):hover .btn-halftone {
+    visibility: visible;
+    opacity: 0.68;
+  }
+
+  .send-btn:disabled {
+    opacity: 1;
+    cursor: not-allowed;
+    background: color-mix(in oklab, var(--bg-surface) 72%, transparent);
+    border: 1px solid var(--glass-rim);
+    color: var(--muted);
+  }
+
+  /* Mobile Backdrop & Responsive Layout */
+  .sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    background-color: rgba(5, 5, 5, 0.72);
+    opacity: 1;
+    transition: opacity 0.22s ease, display 0.22s;
+    transition-behavior: allow-discrete;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .sidebar-backdrop[hidden] {
+    display: none;
+    opacity: 0;
+  }
+
+  @media (min-width: 769px) {
+    .app-shell.sidebar-collapsed {
+      grid-template-columns: 0px minmax(0, 1fr);
+    }
+
+    .app-shell.sidebar-collapsed .sidebar {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .sidebar-backdrop {
+      display: none !important;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .app-shell {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sidebar {
+      position: fixed;
+      inset-block: var(--header-clearance) 0;
+      inset-inline-start: 0;
+      padding-block-start: 0.75rem;
+      padding-block-end: 0.75rem;
+      padding-inline: 0.75rem;
+      block-size: auto;
+      inline-size: min(300px, 86vw);
+      z-index: 50;
+      visibility: hidden;
+      pointer-events: none;
+      transition: visibility 0.5s;
+      transition-behavior: allow-discrete;
+
+      @media (prefers-reduced-motion: no-preference) {
+        transform: translateX(-100%);
+        transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.5s;
+        transition-behavior: allow-discrete;
+      }
+    }
+
+    .sidebar-inner {
+      inline-size: 100%;
+      margin-inline: 0;
+    }
+
+    .sidebar.open {
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateX(0);
+    }
+
+    .chat-header {
+      padding-inline: 1rem;
+    }
+
+    .chat-main,
+    .chat-composer-wrap {
+      padding-inline: 0.85rem;
+    }
+
+    .message-group {
+      max-inline-size: 90%;
+    }
+
+    .message-row.user .message-group {
+      max-inline-size: 100%;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .conversation-btn,
+    .conv-del-btn,
+    .doc-del-btn,
+    .attach-btn,
+    .send-btn,
+    .cancel-btn,
+    .sidebar-toggle,
+    .msg-copy-btn,
+    .code-copy-btn {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
+
+    .model-toggle-pill {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+      padding-block: 0.45rem;
+      padding-inline: 0.85rem;
+    }
+
+    .model-option {
+      min-block-size: 44px;
+    }
+  }
+}
+
+@layer utilities {
+  [hidden] {
+    display: none !important;
+  }
+
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+}
+
+/* Accessibility: Forced Colors Mode */
+@media (forced-colors: active) {
+  html,
+  body {
+    background-color: Canvas;
+    background-image: none;
+    color: CanvasText;
+  }
+
+  .canvas-halftone,
+  .panel-halftone,
+  .btn-halftone,
+  .btn-ripple {
+    display: none !important;
+  }
+
+  .panel-inner:not(.empty-state-inner),
+  .message-row.user .message-bubble,
+  .message-row.assistant .message-bubble,
+  .code-block,
+  .conversation-item,
+  .doc-badge,
+  .chat-input-wrap,
+  .model-toggle-pill,
+  [popover].model-menu,
+  [popover].model-submenu,
+  .btn-primary,
+  .btn-secondary,
+  .status-banner,
+  .tool-status {
+    border: 1px solid CanvasText !important;
+    box-shadow: none !important;
+  }
+
+  .conversation-item:has(:where(.conversation-btn.active, .conversation-btn[aria-current="true"])) {
+    border: 2px solid Highlight !important;
+  }
+
+  .conversation-btn:is(.active, [aria-current="true"])::before {
+    background: Highlight !important;
+  }
+}
+
+/* Accessibility: Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

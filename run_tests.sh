@@ -87,10 +87,10 @@ else
     PYTHON_CMD=(python)
 fi
 
-TARGETS="src/ tests/ main.py"
+TARGETS="app/ src/ tests/ main.py"
 
 echo -e "\n${BOLD}${BLUE}====================================================${NC}"
-echo -e "${BOLD}${BLUE}          FLAUDE TEST & VALIDATION SUITE            ${NC}"
+echo -e "${BOLD}${BLUE}          REMINIS TEST & VALIDATION SUITE           ${NC}"
 echo -e "${BOLD}${BLUE}====================================================${NC}"
 
 if [ "$AUTO_FIX" = true ]; then
@@ -118,10 +118,10 @@ echo -e "${BLUE}==> [4/6] Linting code (ruff check)...${NC}"
 "${RUFF_CMD[@]}" check $TARGETS
 
 echo -e "${BLUE}==> [5/6] Type checking (mypy)...${NC}"
-"${MYPY_CMD[@]}" src --explicit-package-bases --ignore-missing-imports
+"${MYPY_CMD[@]}" app src --explicit-package-bases --ignore-missing-imports
 
 echo -e "${BLUE}==> [6/6] Bytecode compilation & syntax verification...${NC}"
-"${PYTHON_CMD[@]}" -m compileall -q src/ tests/ main.py
+"${PYTHON_CMD[@]}" -m compileall -q app/ src/ tests/ main.py
 
 if command -v markdownlint &> /dev/null; then
     echo -e "${BLUE}==> [Markdown] Linting documentation (markdownlint)...${NC}"
@@ -142,5 +142,5 @@ LANGSMITH_TRACING="false" \
 "${PYTEST_CMD[@]}" tests/
 
 echo -e "\n${BOLD}${GREEN}====================================================${NC}"
-echo -e "${BOLD}${GREEN}       ✔ All Flaude checks passed successfully!     ${NC}"
+echo -e "${BOLD}${GREEN}       ✔ All Reminis checks passed successfully!    ${NC}"
 echo -e "${BOLD}${GREEN}====================================================${NC}\n"

@@ -9,4 +9,4 @@ class MessagesState(TypedDict):
     messages_summary: NotRequired[str]
 
 
-__all__ = ["MessagesState"]
+__all__: list[str] = ["MessagesState"]

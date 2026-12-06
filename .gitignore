@@ -17,6 +17,7 @@ venv.bak/
 # Environment variables
 .env
 .env.*
+!.env.example
 
 # OS generated files
 .DS_Store
@@ -28,8 +29,15 @@ ehthumbs.db
 Thumbs.db
 
 # Project specific
-data/db/
-data/uploads/
+data/*
+!data/db/
+!data/uploads/
+data/db/*
+!data/db/.gitkeep
+data/uploads/*
+!data/uploads/.gitkeep
+logs/*
+!logs/.gitkeep
 .agents/
 
 # IDEs and Editors
@@ -39,8 +47,4 @@ data/uploads/
 *.swo
 
 # Streamlit/LangChain/LangGraph
-.streamlit/
 .langchain/
-clear_cache.sh
-logs/
-data/
