@@ -52,11 +52,18 @@ STATIC_DIR: Path = ROOT / "app" / "static"
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Manages application startup and shutdown lifecycle."""
-    os.environ["LANGSMITH_PROJECT"] = PARAMS_CONFIGS.get("LANGSMITH_PROJECT", "")
-    os.environ["LANGSMITH_TRACING_V2"] = str(PARAMS_CONFIGS.get("LANGCHAIN_TRACING_V2", "")).lower()
+    if os.getenv("APP_ENV", "").strip().lower() == "production":
+        from app.auth import _get_auth_secret
+
+        _get_auth_secret()
+    os.environ.setdefault("LANGSMITH_PROJECT", PARAMS_CONFIGS.get("LANGSMITH_PROJECT", ""))
+    os.environ.setdefault("LANGSMITH_TRACING_V2", str(PARAMS_CONFIGS.get("LANGCHAIN_TRACING_V2", "")).lower())
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
     yield
     close_all_conns()
+    from src.core.workflow.graph import close_workflow_runtime
+
+    close_workflow_runtime()
 
 
 _CONTENT_SECURITY_POLICY: str = (
@@ -207,6 +214,9 @@ def delete_documents_endpoint(
         raise HTTPException(status_code=500, detail="Internal server error.") from e
 
 
+_ALLOWED_UPLOAD_EXTENSIONS: set[str] = {".pdf", ".txt", ".md", ".csv", ".json"}
+
+
 @app.post("/api/conversations/{thread_id}/upload", response_model=UploadResponse)
 def upload_document(
     thread_id: UUID,
@@ -217,6 +227,9 @@ def upload_document(
     thread_str: str = str(thread_id)
     try:
         assert_thread_access(thread_id=thread_str, user_id=user_id)
+        ext: str = Path(file.filename or "").suffix.lower()
+        if ext not in _ALLOWED_UPLOAD_EXTENSIONS:
+            raise ValueError(f"Unsupported file type: {ext or 'none'}. Allowed: .pdf, .txt, .md, .csv, .json")
         results: dict[str, Any] = save_file(file, thread_id=thread_str)
         if not results:
             raise HTTPException(status_code=400, detail="Failed to process uploaded file.")

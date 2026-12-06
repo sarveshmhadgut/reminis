@@ -134,4 +134,14 @@ def get_workflow() -> CompiledStateGraph:
     return _get_runtime()[2]
 
 
-__all__: list[str] = ["compile_workflow", "get_checkpointer", "get_workflow"]
+def close_workflow_runtime() -> None:
+    """Closes the cached PostgreSQL connection pool and clears the runtime cache."""
+    if _get_runtime.cache_info().currsize > 0:
+        checkpointer: PostgresSaver = _get_runtime()[0]
+        conn = getattr(checkpointer, "conn", None)
+        if conn is not None and hasattr(conn, "close"):
+            conn.close()
+        _get_runtime.cache_clear()
+
+
+__all__: list[str] = ["close_workflow_runtime", "compile_workflow", "get_checkpointer", "get_workflow"]

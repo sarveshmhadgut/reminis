@@ -15,6 +15,8 @@ def error_message_detail(error: Exception, error_detail: types.ModuleType) -> st
 
     """
     _, _, exc_tb = error_detail.exc_info()
+    if exc_tb is None:
+        return f"Error: {error}"
     file_name: str = exc_tb.tb_frame.f_code.co_filename
     line_number: int = exc_tb.tb_lineno
     error_message: str = f"Error in {file_name} at line {line_number}: {error}"

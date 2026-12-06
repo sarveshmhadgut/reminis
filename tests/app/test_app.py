@@ -131,12 +131,9 @@ def test_invalid_thread_id_returns_422() -> None:
 def test_list_and_create_conversations() -> None:
     """GET and POST /api/conversations list owned threads and claim ownership on create."""
     headers = _auth_headers("user_1")
-    with (
-        patch("app.service.load_conversations", return_value=[THREAD_ID_1, THREAD_ID_2, "other-thread"]),
-        patch(
-            "app.service.load_thread_mapping",
-            return_value={THREAD_ID_1: "First", THREAD_ID_2: "Second"},
-        ),
+    with patch(
+        "app.service.load_thread_mapping",
+        return_value={THREAD_ID_1: "First", THREAD_ID_2: "Second"},
     ):
         list_resp = client.get("/api/conversations", headers=headers)
         assert list_resp.status_code == 200

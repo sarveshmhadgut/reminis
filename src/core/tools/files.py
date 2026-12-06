@@ -29,10 +29,17 @@ def file_search(filename: str) -> dict[str, Any]:
         logging.info(f"Executing file_search tool for {filename}...")
 
         current: Path = Path.cwd().resolve()
-        excluded_dirs: set[str] = {"__pycache__", "node_modules", "data"}
+        excluded_dirs: set[str] = {"__pycache__", "node_modules", "data", "logs", "app", "src", "configs", "tests"}
+        max_files: int = 10
+        max_chars_per_file: int = 32_000
         contents: list[str] = []
 
+        if not filename.strip() or any(ch in filename for ch in ("*", "?", "[")):
+            raise ValueError("Wildcard patterns are not permitted.")
+
         for filepath in current.rglob(filename):
+            if len(contents) >= max_files:
+                break
             resolved: Path = filepath.resolve()
             if not resolved.is_file() or not resolved.is_relative_to(current):
                 continue
@@ -40,7 +47,7 @@ def file_search(filename: str) -> dict[str, Any]:
             if any(part.startswith(".") or part in excluded_dirs for part in rel_parts):
                 continue
             try:
-                text: str = resolved.read_text(encoding="utf-8")
+                text: str = resolved.read_text(encoding="utf-8")[:max_chars_per_file]
             except UnicodeDecodeError, OSError:
                 continue
             contents.append(f"{filepath.name}\n{text}\n")

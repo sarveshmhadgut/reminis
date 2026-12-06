@@ -60,6 +60,8 @@ Standard LLM wrappers fail in 5 major production areas:
 - **Conversation Summarisation**: Automatically compresses old messages to stay within token limits — without losing context.
 - **Auto Titles**: Generates a short, meaningful conversation title after your first message.
 - **Multi-Session Sidebar**: Create, switch, and revisit conversations like a proper chat app.
+- **Online & Local Dual-Model Routing**: Switch between cloud (`gemini-4-hydrogen`) and local (`qwen2.5:3b` via Ollama) per node (`chat`, `memory`, `summary`, `title`).
+- **Session Auth & Security Hardening**: HMAC-SHA256 signed `HttpOnly` session cookies / Bearer tokens, per-user thread isolation, and strict CSP/security headers.
 
 ---
 
@@ -68,7 +70,7 @@ Standard LLM wrappers fail in 5 major production areas:
 | Component | Technology | Role |
 | :--- | :--- | :--- |
 | **Backend** | Python 3.14+, LangGraph | The agent orchestration engine |
-| **LLM** | Google Gemini (`langchain-google-genai`) | Reasoning, generation, and tool selection |
+| **LLM** | Google Gemini & Ollama | Cloud (`gemini-4-hydrogen`) & local (`qwen2.5:3b`) per-node reasoning |
 | **Memory** | PostgreSQL, SQLite | Persistent session checkpointing |
 | **Vector Store** | Chroma (`langchain-chroma`) | Semantic document retrieval |
 | **Embeddings** | Google Generative AI Embeddings | Turning text into meaning |
@@ -325,7 +327,7 @@ Prevents context window exhaustion without losing core background:
 #### 4. Thread-Isolated Language-Aware RAG ([`src/core/capabilities/rag.py`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/capabilities/rag.py))
 
 - **Syntax-Aware Code Ingestion**: Maps file extensions to LangChain Language enums (`.py`, `.md`, `.js`, `.ts`, `.java`, `.cpp`, `.html`), preserving class and function AST boundaries.
-- **Thread Isolation**: Chroma collections are named after `current_thread`. Uploading a new file to the active thread clears and recreates the collection, ensuring zero cross-thread context contamination.
+- **Thread Isolation**: Chroma collections are scoped per `thread_id` (`sanitize_collection_name()`). Re-uploading a file deduplicates chunks matching `doc_name` while supporting multiple active documents per thread, ensuring zero cross-thread context contamination.
 
 #### 5. Tool Ecosystem ([`src/core/tools/`](https://github.com/sarveshmhadgut/reminis/blob/main/src/core/tools))
 
@@ -358,7 +360,8 @@ Runtime hyperparameters, paths, and prompt templates are externalized in `config
 
 - **[`configs/params.yaml`](https://github.com/sarveshmhadgut/reminis/blob/main/configs/params.yaml)**:
   - `LANGSMITH_PROJECT` / `LANGCHAIN_TRACING_V2`: LangSmith project name (`reminis-app`) and tracing toggle.
-  - `LLM`: Model (`gemini-4-hydrogen`), `thinking_level` (`medium`), `temperature` (`1.3`), and `max_output_tokens` (`3000`).
+  - `LLM`: Cloud model (`gemini-4-hydrogen`) hyperparameters per node (`GENERATION`, `TITLE`, `SUMMARY`, `MEMORY`).
+  - `LOCAL_LLM`: Local Ollama (`qwen2.5:3b`) hyperparameters and timeouts per node (`GENERATION`, `TITLE`, `SUMMARY`, `MEMORY`).
   - `MAX_TOKENS` / `MEMORY_SEARCH_K`: Token compaction threshold (`8000`) and top-k semantic memories (`5`).
   - `RETRIEVER` / `EMBEDDINGS` / `INGESTION_PIPELINE`: Chroma similarity search (`k: 4`), `models/gemini-embedding-2` (`output_dimensionality: 768`), and text splitter (`chunk_size: 1000`, `chunk_overlap: 200`).
   - `FILES`: Local paths for SQLite metadata (`data/db/`), Chroma storage (`data/db/chroma`), and uploaded documents (`data/uploads`).
@@ -380,7 +383,8 @@ reminis/
 │       └── codeql.yml          # Weekly CodeQL security scan
 ├── app/
 │   ├── static/                 # Frosty Dots web UI (index.html, styles.css, app.js)
-│   ├── app.py                  # FastAPI application & SSE/REST endpoints
+│   ├── app.py                  # FastAPI application, CSP/security headers & SSE/REST endpoints
+│   ├── auth.py                 # HMAC-SHA256 signed session tokens & auth dependency
 │   ├── schemas.py              # Pydantic request/response models
 │   └── service.py              # LangGraph streaming & thread orchestration service
 ├── configs/                    # YAML config files (params.yaml, prompts.yaml)
@@ -395,7 +399,11 @@ reminis/
 │   ├── exception/              # Custom exception with file + line tracing
 │   ├── infra/                  # DB connections, LLM init, config loader
 │   └── logger/                 # Rotating file + coloured console logger
-├── tests/                      # Automated unit and integration test suite
+├── tests/                      # Mirrored pytest suite (with __init__.py per package)
+│   ├── app/                    # FastAPI endpoints, auth, schemas, service tests
+│   ├── core/                   # Agents, capabilities, tools, and workflow tests
+│   ├── infra/                  # Config and database pool/upload tests
+│   └── conftest.py             # Shared fixtures and mock telemetry/DB isolation
 ├── .dockerignore
 ├── Dockerfile                  # Hardened multi-stage container build
 ├── main.py                     # Uvicorn/FastAPI entry point launcher
@@ -440,6 +448,12 @@ EXCHANGE_RATE_KEY="your_exchangerate_api_key_here"
 
 # Optional: LangSmith Tracing & Telemetry
 LANGCHAIN_API_KEY="your_langsmith_api_key_here"
+LANGCHAIN_TRACING_V2="false"
+LANGSMITH_PROJECT="reminis-app"
+
+# Optional: Application Environment ('default', 'development', 'production')
+# Setting 'production' enforces REMINIS_AUTH_SECRET and Secure session cookies
+APP_ENV="default"
 
 # Optional (Required in Production): HMAC-SHA256 Signing Secret for Session Cookies
 REMINIS_AUTH_SECRET="your_session_signing_secret_here"

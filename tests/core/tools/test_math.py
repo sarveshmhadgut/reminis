@@ -16,3 +16,13 @@ def test_math_eval_rejects_unsafe_expression() -> None:
     """Verify math_eval blocks dunder/import expressions."""
     with pytest.raises(MyException):
         math_eval.invoke({"expression": "__import__('os').system('id')"})
+
+
+def test_math_eval_rejects_nested_pow_and_large_factorial() -> None:
+    """Verify math_eval blocks nested exponentiation and unbounded factorial."""
+    with pytest.raises(MyException):
+        math_eval.invoke({"expression": "2**2**3"})
+    with pytest.raises(MyException):
+        math_eval.invoke({"expression": "2**1001"})
+    with pytest.raises(MyException):
+        math_eval.invoke({"expression": "factorial(1001)"})

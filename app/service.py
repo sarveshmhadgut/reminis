@@ -25,7 +25,6 @@ from src.infra.database import (
     claim_thread_owner,
     delete_conversation,
     delete_thread_documents,
-    load_conversations,
     load_thread_mapping,
     verify_thread_owner,
 )
@@ -120,13 +119,10 @@ def list_conversations(user_id: str) -> list[ConversationSummary]:
     """Lists all persisted conversation threads owned by user_id with their titles."""
     try:
         logging.info("Listing conversations...")
-        threads: list[str] = load_conversations()
         mapping: dict[str, str] = load_thread_mapping(user_id=user_id)
-        owned_threads: set[str] = set(mapping.keys())
         summaries: list[ConversationSummary] = [
-            ConversationSummary(thread_id=thread_id, title=mapping.get(thread_id, ""))
-            for thread_id in reversed(threads)
-            if thread_id in owned_threads
+            ConversationSummary(thread_id=thread_id, title=title)
+            for thread_id, title in reversed(list(mapping.items()))
         ]
         logging.info(f"Listed {len(summaries)} conversations.")
         return summaries

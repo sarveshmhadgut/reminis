@@ -29,19 +29,30 @@ jobs:
         run: uv sync --frozen --all-extras --dev
 
       - name: Check code formatting (ruff)
-        run: uvx ruff format --check app/ src/ tests/
+        run: uv run --no-sync ruff format --check app/ src/ tests/ main.py
 
       - name: Check import sorting (ruff)
-        run: uvx ruff check --select I app/ src/ tests/
+        run: uv run --no-sync ruff check --select I app/ src/ tests/ main.py
 
       - name: Lint code (ruff)
-        run: uvx ruff check app/ src/ tests/
+        run: uv run --no-sync ruff check app/ src/ tests/ main.py
 
       - name: Security lint code (ruff Bandit)
-        run: uvx ruff check --select S app/ src/ main.py
+        run: uv run --no-sync ruff check --select S app/ src/ main.py
 
       - name: Type check (mypy)
-        run: uvx mypy app src --explicit-package-bases --ignore-missing-imports
+        run: uv run --no-sync mypy app src main.py --explicit-package-bases --ignore-missing-imports
+
+      - name: Bytecode compile check
+        run: uv run --no-sync python -m compileall -q app/ src/ tests/ main.py
+
+      - name: Audit dependencies (pip-audit)
+        run: >
+          uv run --no-sync pip-audit
+          --ignore-vuln PYSEC-2026-311
+          --ignore-vuln PYSEC-2026-3813
+          --ignore-vuln PYSEC-2026-3814
+          --ignore-vuln PYSEC-2026-3815
 
       - name: Lint Markdown (markdownlint)
         run: npx --yes markdownlint-cli2 README.md AGENTS.md
@@ -50,5 +61,8 @@ jobs:
         env:
           GOOGLE_API_KEY: "goofy-ahh-google-key"
           LANGCHAIN_API_KEY: "goofy-ahh-langchain-key"
-        run: uv run pytest tests
+          DB_URI: "postgresql://username:password@localhost:5432/database_name"
+          LANGCHAIN_TRACING_V2: "false"
+          LANGSMITH_TRACING: "false"
+        run: uv run --no-sync pytest tests
 

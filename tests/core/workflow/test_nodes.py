@@ -330,3 +330,67 @@ def test_summarize_node_per_node_model_modes_override() -> None:
     assert result.update["messages_summary"] == "Local summary"
     mock_local_chain.invoke.assert_called_once()
     mock_online_chain.invoke.assert_not_called()
+
+
+def test_route_summary_threshold() -> None:
+    """route_summary returns 'summarize' above MAX_TOKENS and END at or below."""
+    from langgraph.graph import END
+
+    from src.core.workflow.nodes import route_summary
+
+    short_state = {"messages": [HumanMessage(content="hi")], "messages_summary": ""}
+    with patch("src.core.workflow.nodes.count_tokens_approximately", return_value=10):
+        assert route_summary(short_state).goto == END
+
+    with patch("src.core.workflow.nodes.count_tokens_approximately", return_value=999_999):
+        assert route_summary(short_state).goto == "summarize"
+
+
+def test_approve_tools_approved_routes_to_use_tools() -> None:
+    """approve_tools returns Command(goto='use_tools') when approved=True."""
+    from src.core.workflow.nodes import approve_tools
+
+    ai_msg = AIMessage(content="", tool_calls=[{"name": "math_eval", "args": {"expression": "1+1"}, "id": "tc1"}])
+    state = {"messages": [ai_msg]}
+    with patch("src.core.workflow.nodes.interrupt", return_value=True) as mock_int:
+        result = approve_tools(state, {})
+
+    assert isinstance(result, Command)
+    assert result.goto == "use_tools"
+    payload = mock_int.call_args[0][0]
+    assert "math_eval({'expression': '1+1'})" in payload["required_tools"]
+
+
+def test_memory_node_stores_facts_when_update_memory_true() -> None:
+    """memory() calls store.put() when DecisionSchema.update_memory is True."""
+    from types import SimpleNamespace
+
+    decision = SimpleNamespace(
+        update_memory=True,
+        memories=[SimpleNamespace(key="pref_lang", value="User likes Python", importance="high")],
+    )
+    mock_chain = MagicMock()
+    mock_chain.invoke.return_value = decision
+    mock_store = MagicMock()
+    state = {"messages": [HumanMessage(content="I like Python")]}
+    config = {"configurable": {"user_id": "u1", "model_mode": "online"}}
+
+    with (
+        patch("src.core.workflow.nodes.get_memories", return_value="None"),
+        patch("src.core.workflow.nodes.MEMORY_CHAIN", mock_chain),
+    ):
+        result = memory(state, config, mock_store)
+
+    assert result == {}
+    mock_store.put.assert_called_once()
+
+
+def test_summarize_skips_when_four_or_fewer_messages() -> None:
+    """summarize() returns Command(graph=Command.PARENT) without invoking chain on <=4 messages."""
+    state = {"messages": [HumanMessage(content="hi", id=f"m_{i}") for i in range(4)], "messages_summary": ""}
+    mock_chain = MagicMock()
+    with patch("src.core.workflow.nodes.SUMMARY_CHAIN", mock_chain):
+        result = summarize(state, {"configurable": {}}, MagicMock())
+
+    assert isinstance(result, Command)
+    mock_chain.invoke.assert_not_called()

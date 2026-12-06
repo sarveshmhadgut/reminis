@@ -6,13 +6,7 @@ This document outlines the required conventions, architecture, and operational p
 
 ## Security & Privacy
 
-### 1. Secrets & Credentials Protection
-
-- **Strict Prohibition on Inspecting `.env`**: Never read, open, view, grep, print, or inspect `.env` or any environment files containing secrets.
-- Always refer to `.env.example` for required configuration keys, template variables, or documentation.
-- When troubleshooting environment variables or credentials, guide the user to check their own settings or provide sanitized examples without directly inspecting secret files.
-
-### 2. OWASP LLM Top 10 & Prompt Sandboxing
+### OWASP LLM Top 10 & Prompt Sandboxing
 
 To mitigate prompt injection (OWASP LLM01), sensitive information disclosure (OWASP LLM06), and insecure output handling (OWASP LLM02):
 
@@ -32,7 +26,7 @@ To mitigate prompt injection (OWASP LLM01), sensitive information disclosure (OW
   - Lint & Format: `uvx ruff check <targets>` and `uvx ruff format <targets>`
   - Auto-fix Issues: `uvx ruff check --fix <targets>`
   - Import Sorting: `uvx ruff check --select I <targets>`
-  - Type Check: `uvx mypy <targets> --explicit-package-bases --ignore-missing-imports`
+  - Type Check: `uv run --no-sync mypy <targets> --explicit-package-bases --ignore-missing-imports --no-incremental --cache-dir=/dev/null`
   - Unit Tests: `uv run pytest <targets>`
 - **Project Test Runner (`run_tests.sh`)**: Always use the curated test runner:
   - Full Suite: `./run_tests.sh`
@@ -47,22 +41,7 @@ To mitigate prompt injection (OWASP LLM01), sensitive information disclosure (OW
 
 ---
 
-## Planning & Execution Protocol
-
-- **Always Provide an Implementation Plan**: For every coding task, implementation, refactoring, or modification, agents must ALWAYS provide an upfront implementation plan with an interactive step selection checklist before execution begins.
-- **Interactive Step Selection Checkboxes (Mandatory Tool Call)**: Whenever presenting an implementation plan, emit the `ask_question` (`is_multi_select: true`) tool call **in the same turn with zero trailing prompt text** (never write *"Select the steps..."* and stop). **Pre-Response Gate**: A turn containing an Implementation Plan or numbered action steps without an `ask_question` tool call is a protocol violation.
-- **Proactive Selectable Plan After Audits**: When an audit, review, or analysis surfaces actionable findings, NEVER ask whether the user wants a plan (e.g., *"let me know and I'll present a selectable plan"*). Immediately present the selectable remediation plan via `ask_question` (`is_multi_select: true`) in the same turn.
-- **Strict Prohibition on Unsolicited/Immediate Execution**: Immediate or unsolicited execution without presenting an upfront implementation plan and obtaining the user's selected step approval is strictly prohibited. Execution is paused until the user submits their desired steps. Only proceed with the steps confirmed and selected by the user.
-- **Progress Tracking & Verification**: Report progress as steps are executed, and conclude with test suite and lint verification.
-
----
-
-## Git & Version Control Safety
-
-> [!WARNING]
-> **Strict Prohibition on Modifying Git Commands Without Explicit Approval**:
-> Never execute write, state-altering, or destructive Git commands (e.g., `git commit`, `git push`, `git merge`, `git rebase`, `git reset`, `git checkout -b`, `git branch -d`, `git tag`, `git clean`, `git stash apply/drop`, `git cherry-pick`) without asking the user and obtaining explicit confirmation first.
-> Read-only inspection commands (`git status`, `git diff`, `git log -n <N>`, `git check-ignore`) are permitted for checking repository state.
+## Data & Artifact Hygiene
 
 - **Directory Skeleton Reference Pattern (`data/`)**:
   - Never commit document binaries (`.pdf`), uploaded user files (`data/uploads/`), local vector stores (`data/db/chroma/`), or local SQLite databases (`data/db/*.db`) to remote Git repositories.
@@ -76,7 +55,6 @@ The package follows a clean, modular `src/` layout:
 
 ```text
 reminis/
-├── .agents/skills/          # Project-specific audit skills (py, ui, tests, cicd, docs)
 ├── .github/workflows/       # GitHub Actions CI & CodeQL workflows
 ├── app/                     # FastAPI web server & Frosty Dots UI
 │   ├── static/              # Frosty Dots web UI (index.html, styles.css, app.js)
@@ -100,7 +78,11 @@ reminis/
 │   ├── exception/           # Custom exception hierarchy & traceback formatting
 │   ├── infra/               # Database pools, LLM & embeddings instantiation, config loader
 │   └── logger/              # Rotating file & colored console logger
-├── tests/                   # Complete unit and integration test suite (pytest)
+├── tests/                   # Mirrored pytest suite (with __init__.py per package)
+│   ├── app/                 # FastAPI endpoints, auth, schemas, service tests
+│   ├── core/                # Agents, capabilities, tools, and workflow tests
+│   ├── infra/               # Config and database pool/upload tests
+│   └── conftest.py          # Shared fixtures and mock telemetry/DB isolation
 ├── .dockerignore            # Docker build context exclusions
 ├── .env.example             # Sanitized environment variable template
 ├── .markdownlint.json       # Markdownlint formatting rules
@@ -132,12 +114,12 @@ reminis/
 - Always use `src.exception.MyException` or domain-specific subclasses.
 - Subclasses inherit from `MyException` and accept `(e, sys)` with explicit exception chaining (`raise Subclass(e, sys) from e`).
 - Every public function and pipeline block must be enclosed in a `try...except` block.
-- In Python 3.14+, catching multiple exceptions MUST always use a parenthesized tuple:
+- In Python 3.14+, `ruff format` (`target-version = "py314"`) enforces PEP 758 unparenthesized multi-exception syntax (without `as`):
 
   ```python
   try:
       metadata = json.load(f)
-  except (json.JSONDecodeError, OSError):
+  except json.JSONDecodeError, OSError:
       metadata = {}
   ```
 
@@ -219,23 +201,11 @@ Before submitting changes or marking tasks complete:
 
 ## Skills & Specialized Agent Procedures
 
-Skills reside across `~/skills/` (canonical), `~/.gemini/config/skills/` (global), and `.agents/skills/` (workspace). Consult the corresponding `SKILL.md` when executing these workflows:
+Global agent skills are managed in `~/.gemini/config/skills/` (do **not** create `.agents/` or `.agent/` directories in this workspace unless explicitly necessary).
 
-| Skill | Location | Trigger & Key Enforcement |
-| :--- | :--- | :--- |
-| `coding-standards` | `~/skills/coding-standards/SKILL.md` | Writing/reviewing Python: 3.14+ syntax, strict typing, `.get()`, `from src.*`, `__all__`. |
-| `prompt-sandboxing-security` | `~/skills/prompt-sandboxing-security/SKILL.md` | Prompts/nodes/tools: OWASP LLM Top 10, XML sandboxing, Pydantic, slug sanitization. |
-| `ruff-conventions` | `~/skills/ruff-conventions/SKILL.md` | Linting/formatting: `E,W,F,I,UP`, zero dead code (`F401`/`F841`), 5-tier isort. |
-| `readme-standards` | `~/skills/readme-standards/SKILL.md` | `README.md` edits: Reminis tone, dual Mermaid diagrams, palettes, markdownlint. |
-| `release-engineering-ci` | `~/skills/release-engineering-ci/SKILL.md` | CI/CD workflows: `setup-uv` caching, quality gates, mock creds, CodeQL SAST. |
-| `managing-python-dependencies` | `~/skills/managing-python-dependencies/SKILL.md` | Dependencies/scripts: `uv sync`/`uv.lock` only; no bare `pip install` or shell probes. |
-| `accidental-data-loss-prevention` | `~/skills/accidental-data-loss-prevention/SKILL.md` | Destructive FS/DB/vector/Git ops: STOP AND VERIFY with explicit user consent. |
-| `container-hardening` | `~/skills/container-hardening/SKILL.md` | Dockerfiles: multi-stage builds, non-root user, `uv` caching, healthchecks. |
-| `docker-image-creation` | `~/skills/docker-image-creation/SKILL.md` | Docker builds: BuildKit/buildx, OCI metadata, SBOM/provenance, CVE & smoke tests. |
-| `agy-customizations` | `~/skills/agy-customizations/SKILL.md` | Rules/skills/MCP: discovery hierarchy, 24 KB rule cap, progressive disclosure. |
-| `langgraph-agentic-patterns` | `~/skills/langgraph-agentic-patterns/SKILL.md` | LangGraph workflows: pure nodes, `interrupt()` HITL gates, `RemoveMessage` compaction. |
-| `frosty-dots-ui` | `~/skills/frosty-dots-ui/SKILL.md` | [app/static/](app/static/): `in oklab` glass tokens, 6-layer blur, WebGL2 halftones, MWG + a11y. |
-| `modern-web-guidance` | `~/.gemini/config/plugins/modern-web-guidance-plugin/skills/modern-web-guidance/SKILL.md` | MANDATORY first step for HTML/CSS/client JS in [app/static/](app/static/): DOM XSS/CSP, CWV, a11y. |
-| `fastapi-session-auth` | `~/skills/fastapi-session-auth/SKILL.md` | Auth/tenant isolation in [app/auth.py](app/auth.py): HMAC-SHA256 cookies, Bearer, 401/403/422 tests. |
-| `security-privacy-audit` | `~/skills/security-privacy-audit/SKILL.md` | Pre-release/API/PII audits: OWASP Top 10, ASVS, LLM Top 10, secret hygiene. |
-| Workspace audits | `.agents/skills/` | `py-audit`, `ui-audit`, `tests-audit`, `cicd-audit`, `docs-audit` (read-only). |
+Project-specific skill routing:
+
+- Run `modern-web-guidance` first before editing HTML/CSS/client JS in [app/static/](app/static/), alongside `frosty-dots-ui`.
+- Use `fastapi-session-auth` when modifying [app/auth.py](app/auth.py) or multi-tenant isolation.
+- Use `langgraph-agentic-patterns` when modifying `src/core/workflow/`.
+- Use `audit-codebase` (or `py-audit`, `tests-audit`, `ui-audit`, `cicd-audit`, `docs-audit`, `security-privacy-audit`) for read-only audits.

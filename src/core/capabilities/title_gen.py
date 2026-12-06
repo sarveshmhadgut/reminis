@@ -83,7 +83,8 @@ def generate_title(
 
         override: RunnableSerializable | None = LOCAL_CHAIN if model_mode == "local" else CHAIN
         chain: RunnableSerializable = override if override is not None else get_title_chain(model_mode)
-        res: str = chain.invoke(input={"conversation_history": conversation_history})
+        safe_history: str = conversation_history.replace("<", "&lt;").replace(">", "&gt;")
+        res: str = chain.invoke(input={"conversation_history": safe_history})
         if user_id != "default_user":
             save_row(thread_id=thread_id, thread_name=res, user_id=user_id)
         else:

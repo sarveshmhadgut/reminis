@@ -87,8 +87,8 @@ def memory(state: MessagesState, config: RunnableConfig, store: BaseStore) -> di
         try:
             res: DecisionSchema = memory_chain.invoke(
                 input={
-                    "current_memories": current_memories,
-                    "recent_message": recent_message,
+                    "current_memories": current_memories.replace("<", "&lt;").replace(">", "&gt;"),
+                    "recent_message": str(recent_message).replace("<", "&lt;").replace(">", "&gt;"),
                 },
                 config=config,
                 store=store,
@@ -196,9 +196,9 @@ def chat(state: MessagesState, config: RunnableConfig, store: BaseStore) -> dict
         chat_chain = override_chat if override_chat is not None else get_chat_chain(gen_mode)
         res: AIMessage = chat_chain.invoke(
             input={
-                "messages_summary": state.get("messages_summary", ""),
-                "active_document": active_file,
-                "current_memory": current_memories,
+                "messages_summary": state.get("messages_summary", "").replace("<", "&lt;").replace(">", "&gt;"),
+                "active_document": active_file.replace("<", "&lt;").replace(">", "&gt;"),
+                "current_memory": current_memories.replace("<", "&lt;").replace(">", "&gt;"),
                 "messages": messages,
             },
             config=config,
@@ -234,14 +234,19 @@ def approve_tools(state: MessagesState, config: RunnableConfig) -> Command[Liter
     """
     try:
         logging.info("Verifying tools execution approvals...")
-        recent_message: AIMessage = next(
-            message for message in reversed(state.get("messages", [])) if isinstance(message, AIMessage)
+        recent_message: AIMessage | None = next(
+            (message for message in reversed(state.get("messages", [])) if isinstance(message, AIMessage)),
+            None,
         )
+        if recent_message is None:
+            raise ValueError("No AI message with tool calls found for approval.")
 
-        required_tools: list[str] = [
-            tool_call.get("name", "") if isinstance(tool_call, dict) else getattr(tool_call, "name", "")
-            for tool_call in recent_message.tool_calls
-        ]
+        required_tools: list[str] = []
+        for tool_call in recent_message.tool_calls:
+            name: str = tool_call.get("name", "") if isinstance(tool_call, dict) else getattr(tool_call, "name", "")
+            args: Any = tool_call.get("args", {}) if isinstance(tool_call, dict) else getattr(tool_call, "args", {})
+            args_str: str = str(args)[:120] if args else ""
+            required_tools.append(f"{name}({args_str})" if args_str else name)
         approved = interrupt(
             {
                 "type": "approval",
@@ -286,7 +291,10 @@ def summarize(state: MessagesState, config: RunnableConfig, store: BaseStore) ->
         logging.info("Summarizing message history...")
         current_summary: str = state.get("messages_summary", "")
         all_messages: list[Any] = state.get("messages", [])
-        evicted_messages: list[Any] = all_messages[:-4]
+        split_idx: int = max(0, len(all_messages) - 4)
+        while split_idx > 0 and not isinstance(all_messages[split_idx], HumanMessage):
+            split_idx -= 1
+        evicted_messages: list[Any] = all_messages[:split_idx]
         if not evicted_messages:
             logging.info("Not enough messages to evict; skipping summarization.")
             return Command(graph=Command.PARENT)
@@ -297,7 +305,7 @@ def summarize(state: MessagesState, config: RunnableConfig, store: BaseStore) ->
         updated_summary: str = summary_chain.invoke(
             input={
                 "messages": evicted_messages,
-                "current_summary": current_summary,
+                "current_summary": current_summary.replace("<", "&lt;").replace(">", "&gt;"),
             },
             config=config,
             store=store,
@@ -307,7 +315,9 @@ def summarize(state: MessagesState, config: RunnableConfig, store: BaseStore) ->
         return Command(
             update={
                 "messages_summary": updated_summary,
-                "messages": [RemoveMessage(id=str(message.id)) for message in evicted_messages],
+                "messages": [
+                    RemoveMessage(id=str(message.id)) for message in evicted_messages if message.id is not None
+                ],
             },
             graph=Command.PARENT,
         )

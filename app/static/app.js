@@ -27,7 +27,9 @@
     conversations: [],
     activeDocuments: [],
     isStreaming: false,
+    isUploading: false,
     awaitingApproval: false,
+    requiredTools: [],
     modelModes: {
       generation: "online",
       title: "online",
@@ -189,12 +191,14 @@
   function setApprovalBanner(requiredTools) {
     if (!requiredTools || requiredTools.length === 0) {
       state.awaitingApproval = false;
+      state.requiredTools = [];
       els.approvalBanner.hidden = true;
       els.approvalToolsText.textContent = "";
       updateInputState();
       return;
     }
     state.awaitingApproval = true;
+    state.requiredTools = [...requiredTools];
     els.approvalToolsText.textContent = `Pending tools: ${requiredTools.join(", ")}`;
     els.approveBtn.disabled = false;
     els.rejectBtn.disabled = false;
@@ -602,7 +606,10 @@
           tbody.appendChild(tr);
         }
         table.appendChild(tbody);
-        container.appendChild(table);
+        const tableWrap = document.createElement("div");
+        tableWrap.className = "table-scroll";
+        tableWrap.appendChild(table);
+        container.appendChild(tableWrap);
         continue;
       }
 
@@ -911,13 +918,25 @@
     return data.thread_id;
   }
 
+  let loadAbortController = null;
+
   async function loadConversation(threadId) {
-    if (state.isStreaming) return;
+    if (state.isStreaming || state.isUploading) return;
+    if (loadAbortController) loadAbortController.abort();
+    loadAbortController = new AbortController();
     showStatus("");
     setToolStatus("");
-    const res = await fetch(`/api/conversations/${encodeURIComponent(threadId)}`, {
-      credentials: "same-origin",
-    });
+    let res;
+    try {
+      res = await fetch(`/api/conversations/${encodeURIComponent(threadId)}`, {
+        credentials: "same-origin",
+        signal: loadAbortController.signal,
+      });
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      showStatus("Network error while loading conversation.", true);
+      return;
+    }
     if (!res.ok) {
       showStatus(`Failed to load conversation (${res.status})`, true);
       return;
@@ -947,6 +966,7 @@
 
     let assistantBubble = null;
     let assistantText = "";
+    let streamOk = true;
 
     try {
       const response = await fetch(url, {
@@ -1005,6 +1025,7 @@
                 upsertConversationTitle(state.currentThreadId, evt.title);
               }
             } else if (evt.type === "error") {
+              if (!assistantText) streamOk = false;
               setToolStatus("");
               showStatus(evt.detail || "An error occurred while streaming.", true);
             } else if (evt.type === "done") {
@@ -1014,6 +1035,7 @@
         }
       }
     } catch (err) {
+      streamOk = false;
       if (err && err.name === "AbortError") {
         showStatus("Execution cancelled.");
       } else {
@@ -1027,8 +1049,11 @@
       updateInputState();
       if (!state.awaitingApproval) {
         els.chatInput.focus();
+      } else {
+        els.approveBtn.focus();
       }
     }
+    return streamOk;
   }
 
   async function handleChatSubmit(event) {
@@ -1046,9 +1071,9 @@
     }
 
     els.chatInput.value = "";
-    appendMessageElement("user", message);
+    const userMsgEl = appendMessageElement("user", message);
 
-    await streamSSE(
+    const ok = await streamSSE(
       `/api/conversations/${encodeURIComponent(state.currentThreadId)}/chat`,
       {
         message,
@@ -1056,15 +1081,22 @@
         model_modes: { ...state.modelModes },
       }
     );
+    if (ok === false) {
+      const row = userMsgEl ? userMsgEl.closest(".message-row") : null;
+      if (row) row.remove();
+      els.chatInput.value = message;
+      updateInputState();
+    }
   }
 
   async function handleApproval(approve) {
     if (!state.currentThreadId || state.isStreaming) return;
+    const prevTools = state.requiredTools ? [...state.requiredTools] : ["tool"];
     els.approveBtn.disabled = true;
     els.rejectBtn.disabled = true;
     setApprovalBanner([]);
 
-    await streamSSE(
+    const ok = await streamSSE(
       `/api/conversations/${encodeURIComponent(state.currentThreadId)}/approve`,
       {
         approve,
@@ -1072,6 +1104,9 @@
         model_modes: { ...state.modelModes },
       }
     );
+    if (ok === false) {
+      setApprovalBanner(prevTools);
+    }
   }
 
   async function handleFileUpload() {
@@ -1088,6 +1123,8 @@
       }
     }
 
+    const targetThreadId = state.currentThreadId;
+    state.isUploading = true;
     els.attachBtn.disabled = true;
     let totalChunks = 0;
     const uploadedNames = [];
@@ -1104,7 +1141,7 @@
         formData.append("file", file);
 
         const res = await fetch(
-          `/api/conversations/${encodeURIComponent(state.currentThreadId)}/upload`,
+          `/api/conversations/${encodeURIComponent(targetThreadId)}/upload`,
           {
             method: "POST",
             credentials: "same-origin",
@@ -1119,7 +1156,9 @@
         const savedName = data.filename || file.name;
         uploadedNames.push(savedName);
         totalChunks += Number(data.chunks ?? 0);
-        setActiveDocuments([...state.activeDocuments, savedName]);
+        if (state.currentThreadId === targetThreadId) {
+          setActiveDocuments([...state.activeDocuments, savedName]);
+        }
       }
 
       if (uploadedNames.length === 1) {
@@ -1130,6 +1169,7 @@
     } catch (err) {
       showStatus(err.message || "File upload failed.", true);
     } finally {
+      state.isUploading = false;
       els.attachBtn.disabled = false;
       els.fileInput.value = "";
     }
